@@ -6,6 +6,7 @@
 *.key
 
 # Python
+*.egg-info/
 __pycache__/
 *.py[cod]
 .pytest_cache/
@@ -32,3 +33,6 @@ Thumbs.db
 data/
 uploads/
 tmp/
+
+# Local development scripts
+/anima*.ps1
