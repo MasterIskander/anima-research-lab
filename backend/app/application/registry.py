@@ -4,7 +4,8 @@ from collections.abc import Sequence
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.infrastructure.models import ResearchProgramme, ResearchProject
+from app.domain.registry import QuestionStatus
+from app.infrastructure.models import ResearchProgramme, ResearchProject, ResearchQuestion
 
 
 def list_programmes(session: Session) -> Sequence[ResearchProgramme]:
@@ -29,3 +30,22 @@ def list_projects(session: Session) -> Sequence[ResearchProject]:
 
 def get_project(session: Session, project_id: uuid.UUID) -> ResearchProject | None:
     return session.get(ResearchProject, project_id)
+
+
+def list_questions(
+    session: Session,
+    *,
+    project_id: uuid.UUID | None = None,
+    status: QuestionStatus | None = None,
+) -> Sequence[ResearchQuestion]:
+    statement = select(ResearchQuestion)
+    if project_id is not None:
+        statement = statement.where(ResearchQuestion.project_id == project_id)
+    if status is not None:
+        statement = statement.where(ResearchQuestion.status == status)
+    statement = statement.order_by(ResearchQuestion.created_at, ResearchQuestion.slug)
+    return session.scalars(statement).all()
+
+
+def get_question(session: Session, question_id: uuid.UUID) -> ResearchQuestion | None:
+    return session.get(ResearchQuestion, question_id)

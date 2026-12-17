@@ -14,8 +14,20 @@ export const projectStatuses = [
   "archived",
 ] as const;
 
+export const questionStatuses = [
+  "open",
+  "investigating",
+  "answered",
+  "suspended",
+  "archived",
+] as const;
+
+export const questionPriorities = ["low", "normal", "high"] as const;
+
 export type ProgrammeStatus = (typeof programmeStatuses)[number];
 export type ProjectStatus = (typeof projectStatuses)[number];
+export type QuestionStatus = (typeof questionStatuses)[number];
+export type QuestionPriority = (typeof questionPriorities)[number];
 
 export type ResearchProgramme = {
   id: string;
@@ -38,9 +50,25 @@ export type ResearchProject = {
   updated_at: string;
 };
 
+export type ResearchQuestion = {
+  id: string;
+  project_id: string;
+  slug: string;
+  title: string;
+  description: string;
+  status: QuestionStatus;
+  priority: QuestionPriority;
+  created_at: string;
+  updated_at: string;
+};
+
 export type RegistryResult<T> =
   | { ok: true; items: T[] }
   | { ok: false };
+
+export type RecordResult<T> =
+  | { ok: true; record: T }
+  | { ok: false; status: number | null };
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -171,11 +199,87 @@ export function parseProjectList(body: unknown): RegistryResult<ResearchProject>
   return { ok: true, items };
 }
 
+export function parseQuestion(item: unknown): ResearchQuestion | null {
+  if (!isRecord(item)) {
+    return null;
+  }
+  const id = readUuid(item.id);
+  const projectId = readUuid(item.project_id);
+  const slug = readSlug(item.slug);
+  const title = readText(item.title, 200);
+  const description = readText(item.description, 8000);
+  const status = readStatus(item.status, questionStatuses);
+  const priority = readStatus(item.priority, questionPriorities);
+  const createdAt = readTimestamp(item.created_at);
+  const updatedAt = readTimestamp(item.updated_at);
+  if (
+    !id ||
+    !projectId ||
+    !slug ||
+    !title ||
+    !description ||
+    !status ||
+    !priority ||
+    !createdAt ||
+    !updatedAt
+  ) {
+    return null;
+  }
+  return {
+    id,
+    project_id: projectId,
+    slug,
+    title,
+    description,
+    status,
+    priority,
+    created_at: createdAt,
+    updated_at: updatedAt,
+  };
+}
+
+export function parseQuestionList(body: unknown): RegistryResult<ResearchQuestion> {
+  if (!isRecord(body) || !Array.isArray(body.items)) {
+    return { ok: false };
+  }
+  const items: ResearchQuestion[] = [];
+  for (const item of body.items) {
+    const question = parseQuestion(item);
+    if (!question) {
+      return { ok: false };
+    }
+    items.push(question);
+  }
+  return { ok: true, items };
+}
+
+export function parseProject(item: unknown): ResearchProject | null {
+  const parsed = parseProjectList({ items: [item] });
+  if (!parsed.ok || parsed.items.length !== 1) {
+    return null;
+  }
+  return parsed.items[0] ?? null;
+}
+
+export function questionCountText(count: number): string {
+  if (count === 0) {
+    return "No research questions recorded yet.";
+  }
+  if (count === 1) {
+    return "1 research question recorded.";
+  }
+  return `${count} research questions recorded.`;
+}
+
+export function isRegistryId(value: string): boolean {
+  return UUID_PATTERN.test(value);
+}
+
 export function featuredProgramme(items: ResearchProgramme[]): ResearchProgramme | null {
   return items.find((item) => item.slug === "project-sentience") ?? items[0] ?? null;
 }
 
-export function statusLabel(status: ProgrammeStatus | ProjectStatus): string {
+export function statusLabel(status: ProgrammeStatus | ProjectStatus | QuestionStatus): string {
   switch (status) {
     case "preparing":
       return "Preparing";
@@ -189,15 +293,46 @@ export function statusLabel(status: ProgrammeStatus | ProjectStatus): string {
       return "Completed";
     case "archived":
       return "Archived";
+    case "open":
+      return "Open";
+    case "investigating":
+      return "Investigating";
+    case "answered":
+      return "Answered";
+    case "suspended":
+      return "Suspended";
   }
 }
 
-export function statusTone(status: ProgrammeStatus | ProjectStatus): "caution" | "accent" | "quiet" {
-  if (status === "preparing" || status === "paused") {
+export function statusTone(
+  status: ProgrammeStatus | ProjectStatus | QuestionStatus,
+): "caution" | "accent" | "quiet" {
+  if (
+    status === "preparing" ||
+    status === "paused" ||
+    status === "open" ||
+    status === "suspended"
+  ) {
     return "caution";
   }
-  if (status === "active" || status === "completed") {
+  if (
+    status === "active" ||
+    status === "completed" ||
+    status === "investigating" ||
+    status === "answered"
+  ) {
     return "accent";
   }
   return "quiet";
+}
+
+export function priorityLabel(priority: QuestionPriority): string {
+  switch (priority) {
+    case "low":
+      return "Low";
+    case "normal":
+      return "Normal";
+    case "high":
+      return "High";
+  }
 }

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { PendingSection } from "@/components/dashboard/PendingSection";
 import { ProgrammeRegister } from "@/components/dashboard/ProgrammeRegister";
 import { ProjectRegister } from "@/components/dashboard/ProjectRegister";
+import { QuestionRegister } from "@/components/dashboard/QuestionRegister";
 import { registers } from "@/lib/sections";
 
 type SectionParams = {
@@ -43,6 +44,10 @@ export default async function RegisterPage({ params }: SectionParams) {
 
   if (register.slug === "projects") {
     return <ProjectRegister />;
+  }
+
+  if (register.slug === "questions") {
+    return <QuestionRegister />;
   }
 
   return <PendingSection title={register.label} statement={register.statement} />;

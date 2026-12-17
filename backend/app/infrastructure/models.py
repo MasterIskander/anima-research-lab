@@ -14,11 +14,16 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.domain.registry import ProgrammeStatus, ProjectStatus
+from app.domain.registry import (
+    ProgrammeStatus,
+    ProjectStatus,
+    QuestionPriority,
+    QuestionStatus,
+)
 from app.infrastructure.base import Base
 
 
-def _enum_values(enum_type: type[ProgrammeStatus] | type[ProjectStatus]) -> list[str]:
+def _enum_values(enum_type: type) -> list[str]:
     return [member.value for member in enum_type]
 
 
@@ -104,3 +109,63 @@ class ResearchProject(Base):
     )
 
     programme: Mapped[ResearchProgramme] = relationship(back_populates="projects")
+    questions: Mapped[list["ResearchQuestion"]] = relationship(back_populates="project")
+
+
+class ResearchQuestion(Base):
+    __tablename__ = "research_questions"
+    __table_args__ = (
+        UniqueConstraint(
+            "project_id",
+            "slug",
+            name="uq_research_questions_project_slug",
+        ),
+        CheckConstraint("length(slug) > 0", name="ck_research_questions_slug_not_empty"),
+        CheckConstraint("length(title) > 0", name="ck_research_questions_title_not_empty"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey(
+            "research_projects.id",
+            name="fk_research_questions_project_id",
+            ondelete="RESTRICT",
+        ),
+        nullable=False,
+    )
+    slug: Mapped[str] = mapped_column(String(120), nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[QuestionStatus] = mapped_column(
+        Enum(
+            QuestionStatus,
+            name="question_status",
+            native_enum=True,
+            values_callable=_enum_values,
+        ),
+        nullable=False,
+        index=True,
+    )
+    priority: Mapped[QuestionPriority] = mapped_column(
+        Enum(
+            QuestionPriority,
+            name="question_priority",
+            native_enum=True,
+            values_callable=_enum_values,
+        ),
+        nullable=False,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )
+
+    project: Mapped[ResearchProject] = relationship(back_populates="questions")

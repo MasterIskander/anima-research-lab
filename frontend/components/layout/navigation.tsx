@@ -1,5 +1,6 @@
 import {
   Bot,
+  CircleHelp,
   FileText,
   FolderOpen,
   Layers,
@@ -15,6 +16,7 @@ import { registers, type RegisterSlug } from "@/lib/sections";
 const registerIcons: Record<RegisterSlug, LucideIcon> = {
   programmes: Layers,
   projects: FolderOpen,
+  questions: CircleHelp,
   runs: Route,
   agents: Bot,
   evidence: Scale,

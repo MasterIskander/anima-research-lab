@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { Ruled, RuledCell } from "@/components/ui/Ruled";
 import { getProjects } from "@/lib/api";
 import { statusLabel, statusTone } from "@/lib/registry";
@@ -36,7 +38,9 @@ export async function ProjectRegister() {
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="max-w-2xl">
                     <h2 className="text-lg font-medium tracking-tight text-foreground">
-                      {project.title}
+                      <Link href={`/projects/${project.id}`} className="hover:text-accent">
+                        {project.title}
+                      </Link>
                     </h2>
                     <p className="mt-2 text-sm leading-6 text-muted">{project.description}</p>
                   </div>

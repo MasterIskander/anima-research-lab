@@ -7,10 +7,15 @@ import {
 } from "@/lib/laboratory-status";
 import {
   parseProgrammeList,
+  parseProject,
   parseProjectList,
+  parseQuestion,
+  parseQuestionList,
+  type RecordResult,
   type RegistryResult,
   type ResearchProgramme,
   type ResearchProject,
+  type ResearchQuestion,
 } from "@/lib/registry";
 import type { LaboratoryStatus } from "@/lib/types";
 
@@ -32,7 +37,9 @@ async function readJson(response: Response, maxChars: number): Promise<unknown> 
   }
 }
 
-async function fetchUpstream(path: string, maxChars = MAX_BODY_CHARS): Promise<UpstreamBody | null> {
+type FetchResult = UpstreamBody & { status: number };
+
+async function fetchUpstream(path: string, maxChars = MAX_BODY_CHARS): Promise<FetchResult | null> {
   try {
     const response = await fetch(`${API_ORIGIN}${path}`, {
       cache: "no-store",
@@ -40,6 +47,7 @@ async function fetchUpstream(path: string, maxChars = MAX_BODY_CHARS): Promise<U
     });
     return {
       ok: response.ok,
+      status: response.status,
       body: await readJson(response, maxChars),
     };
   } catch {
@@ -79,3 +87,60 @@ export const getProjects = cache(async (): Promise<RegistryResult<ResearchProjec
   }
   return parseProjectList(upstream.body);
 });
+
+export const getProject = cache(async (projectId: string): Promise<RecordResult<ResearchProject>> => {
+  await connection();
+  const upstream = await fetchUpstream(`/api/v1/projects/${projectId}`, MAX_REGISTRY_CHARS);
+  if (!upstream) {
+    return { ok: false, status: null };
+  }
+  if (!upstream.ok) {
+    return { ok: false, status: upstream.status };
+  }
+  const record = parseProject(upstream.body);
+  if (!record) {
+    return { ok: false, status: upstream.status };
+  }
+  return { ok: true, record };
+});
+
+export const getQuestions = cache(async (): Promise<RegistryResult<ResearchQuestion>> => {
+  await connection();
+  const upstream = await fetchUpstream("/api/v1/questions", MAX_REGISTRY_CHARS);
+  if (!upstream?.ok) {
+    return { ok: false };
+  }
+  return parseQuestionList(upstream.body);
+});
+
+export const getProjectQuestions = cache(
+  async (projectId: string): Promise<RegistryResult<ResearchQuestion>> => {
+    await connection();
+    const upstream = await fetchUpstream(
+      `/api/v1/projects/${projectId}/questions`,
+      MAX_REGISTRY_CHARS,
+    );
+    if (!upstream?.ok) {
+      return { ok: false };
+    }
+    return parseQuestionList(upstream.body);
+  },
+);
+
+export const getQuestion = cache(
+  async (questionId: string): Promise<RecordResult<ResearchQuestion>> => {
+    await connection();
+    const upstream = await fetchUpstream(`/api/v1/questions/${questionId}`, MAX_REGISTRY_CHARS);
+    if (!upstream) {
+      return { ok: false, status: null };
+    }
+    if (!upstream.ok) {
+      return { ok: false, status: upstream.status };
+    }
+    const record = parseQuestion(upstream.body);
+    if (!record) {
+      return { ok: false, status: upstream.status };
+    }
+    return { ok: true, record };
+  },
+);

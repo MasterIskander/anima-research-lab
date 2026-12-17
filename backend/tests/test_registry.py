@@ -100,11 +100,15 @@ def test_invalid_programme_id_is_rejected(client):
     assert response.status_code == 422
 
 
-def test_list_projects_is_empty(client):
+def test_list_projects_includes_the_seeded_project(client):
     response = client.get("/api/v1/projects")
 
     assert response.status_code == 200
-    assert response.json() == {"items": []}
+    items = response.json()["items"]
+    assert len(items) == 1
+    assert items[0]["slug"] == "ai-subjective-experience-evidence"
+    assert items[0]["title"] == "Evidence for AI Subjective Experience"
+    assert items[0]["status"] == "active"
 
 
 def test_unknown_project_returns_404(client):

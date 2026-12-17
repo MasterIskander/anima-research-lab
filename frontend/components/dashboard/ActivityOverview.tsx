@@ -1,5 +1,8 @@
+import Link from "next/link";
+
 import { SectionHeading } from "@/components/dashboard/SectionHeading";
 import { Ruled, RuledCell } from "@/components/ui/Ruled";
+import { questionCountText } from "@/lib/registry";
 
 const registers = [
   {
@@ -11,16 +14,17 @@ const registers = [
     message: "No agents registered yet.",
   },
   {
-    title: "Open research questions",
-    message: "No research questions recorded yet.",
-  },
-  {
     title: "Recent research events",
     message: "No research events recorded yet.",
   },
 ] as const;
 
-export function ActivityOverview() {
+export function ActivityOverview({ questionCount }: { questionCount: number | null }) {
+  const questionMessage =
+    questionCount === null
+      ? "The observatory could not load research questions."
+      : questionCountText(questionCount);
+
   return (
     <section aria-labelledby="research-activity">
       <SectionHeading id="research-activity" title="Research activity" />
@@ -28,12 +32,25 @@ export function ActivityOverview() {
         Registers stay empty until the laboratory records them.
       </p>
       <Ruled columnsClassName="sm:grid-cols-2">
-        {registers.map((register) => (
+        {registers.slice(0, 2).map((register) => (
           <RuledCell key={register.title}>
             <h3 className="text-sm font-medium text-foreground">{register.title}</h3>
             <p className="mt-2 text-sm leading-6 text-muted">{register.message}</p>
           </RuledCell>
         ))}
+        <RuledCell>
+          <h3 className="text-sm font-medium text-foreground">Research questions</h3>
+          <p className="mt-2 text-sm leading-6 text-muted">{questionMessage}</p>
+          {questionCount !== null ? (
+            <Link href="/questions" className="mt-3 inline-block text-sm text-accent">
+              View questions
+            </Link>
+          ) : null}
+        </RuledCell>
+        <RuledCell>
+          <h3 className="text-sm font-medium text-foreground">{registers[2].title}</h3>
+          <p className="mt-2 text-sm leading-6 text-muted">{registers[2].message}</p>
+        </RuledCell>
       </Ruled>
     </section>
   );

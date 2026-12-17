@@ -15,3 +15,17 @@ class ProjectStatus(StrEnum):
     PAUSED = "paused"
     COMPLETED = "completed"
     ARCHIVED = "archived"
+
+
+class QuestionStatus(StrEnum):
+    OPEN = "open"
+    INVESTIGATING = "investigating"
+    ANSWERED = "answered"
+    SUSPENDED = "suspended"
+    ARCHIVED = "archived"
+
+
+class QuestionPriority(StrEnum):
+    LOW = "low"
+    NORMAL = "normal"
+    HIGH = "high"

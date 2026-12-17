@@ -3,7 +3,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.domain.registry import ProgrammeStatus, ProjectStatus
+from app.domain.registry import ProgrammeStatus, ProjectStatus, QuestionPriority, QuestionStatus
 
 
 class ProgrammeResponse(BaseModel):
@@ -37,3 +37,21 @@ class ProjectResponse(BaseModel):
 
 class ProjectListResponse(BaseModel):
     items: list[ProjectResponse] = Field(default_factory=list)
+
+
+class QuestionResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    project_id: uuid.UUID
+    slug: str
+    title: str
+    description: str
+    status: QuestionStatus
+    priority: QuestionPriority
+    created_at: datetime
+    updated_at: datetime
+
+
+class QuestionListResponse(BaseModel):
+    items: list[QuestionResponse]
