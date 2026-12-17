@@ -1,5 +1,6 @@
 from fastapi.testclient import TestClient
 
+from app.core.config import settings
 from app.main import app
 from app.api.routes import health
 
@@ -10,9 +11,13 @@ client = TestClient(app)
 def test_health_returns_ok():
     response = client.get("/health")
 
+    body = response.json()
+
     assert response.status_code == 200
-    assert response.json()["status"] == "ok"
-    assert response.json()["application"] == "ANIMA"
+    assert body["status"] == "ok"
+    assert body["application"] == "ANIMA"
+    assert body["environment"] == settings.app_environment
+    assert body["environment"] != ""
 
 
 def test_readiness_returns_ready(monkeypatch):

@@ -1,0 +1,39 @@
+export const registers = [
+  {
+    slug: "programmes",
+    label: "Programmes",
+    statement: "No research programmes are registered yet.",
+  },
+  {
+    slug: "projects",
+    label: "Research Projects",
+    statement: "No research projects yet.",
+  },
+  {
+    slug: "runs",
+    label: "Research Runs",
+    statement: "No research runs yet.",
+  },
+  {
+    slug: "agents",
+    label: "Agents",
+    statement: "No agents registered yet.",
+  },
+  {
+    slug: "evidence",
+    label: "Evidence & Claims",
+    statement: "No evidence or claims have been recorded yet.",
+  },
+  {
+    slug: "reports",
+    label: "Reports",
+    statement: "No research reports yet.",
+  },
+  {
+    slug: "events",
+    label: "Observatory Events",
+    statement: "No research events recorded yet.",
+  },
+] as const;
+
+export type RegisterSlug = (typeof registers)[number]["slug"];

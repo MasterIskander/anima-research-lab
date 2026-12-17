@@ -42,7 +42,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 10s
+      start_period: 20s
 
   frontend:
     build:
@@ -52,6 +52,7 @@ services:
     restart: unless-stopped
     environment:
       NODE_ENV: production
+      ANIMA_INTERNAL_API_URL: http://backend:8000
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:

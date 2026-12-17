@@ -12,6 +12,7 @@ def health() -> dict[str, str]:
     return {
         "status": "ok",
         "application": settings.app_name,
+        "environment": settings.app_environment,
     }
 
 
