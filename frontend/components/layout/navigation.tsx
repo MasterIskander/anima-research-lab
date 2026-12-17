@@ -1,12 +1,13 @@
 import {
   Bot,
   CircleHelp,
+  FileSearch,
   FileText,
   GitBranch,
   FolderOpen,
+  Library,
   Layers,
   Route,
-  Scale,
   ScrollText,
   Telescope,
 } from "lucide-react";
@@ -19,9 +20,10 @@ const registerIcons: Record<RegisterSlug, LucideIcon> = {
   projects: FolderOpen,
   questions: CircleHelp,
   hypotheses: GitBranch,
+  claims: FileSearch,
+  evidence: Library,
   runs: Route,
   agents: Bot,
-  evidence: Scale,
   reports: FileText,
   events: ScrollText,
 };

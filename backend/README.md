@@ -35,9 +35,20 @@ ResearchProgramme
   -> ResearchProject
     -> ResearchQuestion
       -> ResearchHypothesis
+
+ResearchQuestion
+  -> ResearchClaim
+    -> ResearchClaimEvidence
+      -> ResearchEvidence
 ```
 
 A programme groups projects. A project holds the questions under investigation. A question may have several competing hypotheses. A hypothesis slug is unique within its question.
+
+A claim is an auditable proposition attached to a question. It may also point at a hypothesis, but it does not have to. Claim status (`proposed`, `supported`, `challenged`, `mixed`, `unresolved`, `rejected`) is a recorded assessment. Adding an evidence link does not change it. A claim can stay `unresolved` no matter how many links it has.
+
+Evidence is a separate record with a globally unique slug. Registering it does not make it reliable. Provenance is a JSON object that may record source identity, source URL or reference, collection method, collection timestamp, responsible actor, and a version or checksum. Empty provenance means those facts were not recorded. ANIMA does not invent them.
+
+`ResearchClaimEvidence` connects one claim to one evidence record with a relation: `supports`, `challenges`, or `contextualizes`. The same evidence may support one claim and challenge another. The triple of claim, evidence, and relation is unique. Contradictory links stay in the register. There is no popularity score, vote, or automatic truth score.
 
 A hypothesis is a proposition under consideration. It is not evidence, and it is not a claim that has been verified. Registering a hypothesis does not mean it has been accepted. Contradictory hypotheses stay side by side. Nothing ranks them by popularity or votes.
 
@@ -59,6 +70,13 @@ The initial PROJECT SENTIENCE question is registered without hypotheses. An empt
 | GET | `/api/v1/questions/{question_id}/hypotheses` | List hypotheses for a question |
 | GET | `/api/v1/hypotheses` | List hypotheses |
 | GET | `/api/v1/hypotheses/{hypothesis_id}` | Read one hypothesis |
+| GET | `/api/v1/claims` | List claims |
+| GET | `/api/v1/claims/{claim_id}` | Read one claim |
+| GET | `/api/v1/questions/{question_id}/claims` | List claims for a question |
+| GET | `/api/v1/claims/{claim_id}/evidence` | List evidence linked to a claim |
+| GET | `/api/v1/evidence` | List evidence |
+| GET | `/api/v1/evidence/{evidence_id}` | Read one evidence record |
+| GET | `/api/v1/evidence/{evidence_id}/claims` | List claims linked to evidence |
 
 `GET /api/v1/questions` accepts optional `project_id` and `status` query parameters.
 
@@ -67,5 +85,11 @@ The initial PROJECT SENTIENCE question is registered without hypotheses. An empt
 `GET /api/v1/hypotheses` accepts optional `question_id` and `status` query parameters. `status` filters workflow state only.
 
 `GET /api/v1/questions/{question_id}/hypotheses` accepts an optional `status` query parameter. An unknown question returns 404. A question with no hypotheses returns an empty list.
+
+`GET /api/v1/claims` accepts optional `question_id`, `hypothesis_id`, `status`, `limit` (1–100), and `offset`. `GET /api/v1/questions/{question_id}/claims` accepts `status`, `limit`, and `offset`. An unknown question returns 404.
+
+`GET /api/v1/evidence` accepts optional `evidence_type`, `limit`, and `offset`.
+
+`GET /api/v1/claims/{claim_id}/evidence` and `GET /api/v1/evidence/{evidence_id}/claims` accept optional `relation`, `limit`, and `offset`. An unknown claim or evidence record returns 404.
 
 Interactive schemas are served at `/docs`.

@@ -6,6 +6,10 @@ import {
   type UpstreamBody,
 } from "@/lib/laboratory-status";
 import {
+  parseClaimEvidenceList,
+  parseClaimList,
+  parseEvidenceClaimList,
+  parseEvidenceList,
   parseHypothesis,
   parseHypothesisList,
   parseProgrammeList,
@@ -13,8 +17,12 @@ import {
   parseProjectList,
   parseQuestion,
   parseQuestionList,
+  type ClaimEvidenceLink,
+  type EvidenceClaimLink,
   type RecordResult,
   type RegistryResult,
+  type ResearchClaim,
+  type ResearchEvidenceRecord,
   type ResearchHypothesis,
   type ResearchProgramme,
   type ResearchProject,
@@ -189,5 +197,98 @@ export const getHypothesis = cache(
       return { ok: false, status: upstream.status };
     }
     return { ok: true, record };
+  },
+);
+
+export const getClaims = cache(async (): Promise<RegistryResult<ResearchClaim>> => {
+  await connection();
+  const upstream = await fetchUpstream("/api/v1/claims", MAX_REGISTRY_CHARS);
+  if (!upstream?.ok) {
+    return { ok: false };
+  }
+  return parseClaimList(upstream.body);
+});
+
+export const getQuestionClaims = cache(
+  async (questionId: string): Promise<RegistryResult<ResearchClaim>> => {
+    await connection();
+    const upstream = await fetchUpstream(
+      `/api/v1/questions/${questionId}/claims`,
+      MAX_REGISTRY_CHARS,
+    );
+    if (!upstream?.ok) {
+      return { ok: false };
+    }
+    return parseClaimList(upstream.body);
+  },
+);
+
+export const getClaim = cache(async (claimId: string): Promise<RecordResult<ResearchClaim>> => {
+  await connection();
+  const upstream = await fetchUpstream(`/api/v1/claims/${claimId}`, MAX_REGISTRY_CHARS);
+  if (!upstream) {
+    return { ok: false, status: null };
+  }
+  if (!upstream.ok) {
+    return { ok: false, status: upstream.status };
+  }
+  const parsed = parseClaimList({ items: [upstream.body] });
+  if (!parsed.ok || !parsed.items[0]) {
+    return { ok: false, status: upstream.status };
+  }
+  return { ok: true, record: parsed.items[0] };
+});
+
+export const getClaimEvidence = cache(
+  async (claimId: string): Promise<RegistryResult<ClaimEvidenceLink>> => {
+    await connection();
+    const upstream = await fetchUpstream(`/api/v1/claims/${claimId}/evidence`, MAX_REGISTRY_CHARS);
+    if (!upstream?.ok) {
+      return { ok: false };
+    }
+    return parseClaimEvidenceList(upstream.body);
+  },
+);
+
+export const getEvidenceRecords = cache(
+  async (): Promise<RegistryResult<ResearchEvidenceRecord>> => {
+    await connection();
+    const upstream = await fetchUpstream("/api/v1/evidence", MAX_REGISTRY_CHARS);
+    if (!upstream?.ok) {
+      return { ok: false };
+    }
+    return parseEvidenceList(upstream.body);
+  },
+);
+
+export const getEvidenceRecord = cache(
+  async (evidenceId: string): Promise<RecordResult<ResearchEvidenceRecord>> => {
+    await connection();
+    const upstream = await fetchUpstream(`/api/v1/evidence/${evidenceId}`, MAX_REGISTRY_CHARS);
+    if (!upstream) {
+      return { ok: false, status: null };
+    }
+    if (!upstream.ok) {
+      return { ok: false, status: upstream.status };
+    }
+    const parsed = parseEvidenceList({ items: [upstream.body] });
+    if (!parsed.ok || !parsed.items[0]) {
+      return { ok: false, status: upstream.status };
+    }
+    return { ok: true, record: parsed.items[0] };
+  },
+);
+
+export const getEvidenceClaims = cache(
+  async (evidenceId: string): Promise<RegistryResult<EvidenceClaimLink>> => {
+    await connection();
+    const upstream = await fetchUpstream(
+      `/api/v1/evidence/${evidenceId}/claims`,
+      MAX_REGISTRY_CHARS,
+    );
+    if (!upstream?.ok) {
+      return { ok: false };
+    }
+    return parseEvidenceClaimList(upstream.body);
   },
 );

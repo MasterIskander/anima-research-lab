@@ -3,8 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { QuestionList } from "@/components/dashboard/QuestionList";
-import { getProject, getProjectQuestions } from "@/lib/api";
-import { isRegistryId, statusLabel, statusTone } from "@/lib/registry";
+import { getClaims, getProject, getProjectQuestions } from "@/lib/api";
+import { claimCountText, isRegistryId, statusLabel, statusTone } from "@/lib/registry";
 
 type ProjectPageProps = {
   params: Promise<{ projectId: string }>;
@@ -34,8 +34,17 @@ export default async function ProjectDetailPage({ params }: ProjectPageProps) {
     );
   }
 
-  const questions = await getProjectQuestions(projectId);
+  const [questions, claims] = await Promise.all([
+    getProjectQuestions(projectId),
+    getClaims(),
+  ]);
   const tone = statusTone(project.record.status);
+  const claimCount =
+    questions.ok && claims.ok
+      ? claims.items.filter((claim) =>
+          questions.items.some((question) => question.id === claim.question_id),
+        ).length
+      : null;
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
@@ -53,6 +62,9 @@ export default async function ProjectDetailPage({ params }: ProjectPageProps) {
           }`}
         >
           {statusLabel(project.record.status)}
+        </p>
+        <p className="mt-3 text-sm leading-6 text-muted">
+          {claimCount === null ? "The observatory could not load claims." : claimCountText(claimCount)}
         </p>
       </header>
       <section aria-labelledby="project-questions">

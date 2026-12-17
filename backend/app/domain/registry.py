@@ -36,3 +36,28 @@ class HypothesisStatus(StrEnum):
     PROPOSED = "proposed"
     UNDER_REVIEW = "under_review"
     ARCHIVED = "archived"
+
+
+class ClaimStatus(StrEnum):
+    PROPOSED = "proposed"
+    SUPPORTED = "supported"
+    CHALLENGED = "challenged"
+    MIXED = "mixed"
+    UNRESOLVED = "unresolved"
+    REJECTED = "rejected"
+
+
+class EvidenceType(StrEnum):
+    SOURCE_DOCUMENT = "source_document"
+    RESEARCH_PAPER = "research_paper"
+    DATASET = "dataset"
+    EXPERIMENT = "experiment"
+    OBSERVATION = "observation"
+    MODEL_OUTPUT = "model_output"
+    OTHER = "other"
+
+
+class ClaimEvidenceRelation(StrEnum):
+    SUPPORTS = "supports"
+    CHALLENGES = "challenges"
+    CONTEXTUALIZES = "contextualizes"

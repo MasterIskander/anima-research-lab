@@ -20,6 +20,11 @@ export const registers = [
     statement: "No hypotheses registered yet.",
   },
   {
+    slug: "claims",
+    label: "Claims",
+    statement: "No claims registered yet.",
+  },
+  {
     slug: "runs",
     label: "Research Runs",
     statement: "No research runs yet.",
@@ -31,8 +36,8 @@ export const registers = [
   },
   {
     slug: "evidence",
-    label: "Evidence & Claims",
-    statement: "No evidence or claims have been recorded yet.",
+    label: "Evidence",
+    statement: "No evidence registered yet.",
   },
   {
     slug: "reports",

@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import {
   featuredProgramme,
   hypothesisCountText,
+  parseClaimList,
   parseHypothesisList,
   parseProgrammeList,
   parseProjectList,
@@ -98,6 +99,34 @@ describe("parseHypothesisList", () => {
       ],
     });
     assert.deepEqual(result, { ok: false });
+  });
+});
+
+describe("parseClaimList", () => {
+  it("accepts an empty register and rejects a truth status", () => {
+    assert.deepEqual(parseClaimList({ items: [] }), { ok: true, items: [] });
+    const rejected = parseClaimList({
+      items: [
+        {
+          id: "11111111-1111-4111-8111-111111111111",
+          question_id: "22222222-2222-4222-8222-222222222222",
+          hypothesis_id: null,
+          slug: "a-proposition",
+          statement: "A proposition.",
+          explanation: null,
+          status: "true",
+          created_at: "2026-12-18T00:00:00Z",
+          updated_at: "2026-12-18T00:00:00Z",
+          question: {
+            id: "22222222-2222-4222-8222-222222222222",
+            slug: "operational-evidence-criteria",
+            title: "A question",
+          },
+          hypothesis: null,
+        },
+      ],
+    });
+    assert.deepEqual(rejected, { ok: false });
   });
 });
 

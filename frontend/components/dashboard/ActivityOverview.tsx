@@ -2,7 +2,12 @@ import Link from "next/link";
 
 import { SectionHeading } from "@/components/dashboard/SectionHeading";
 import { Ruled, RuledCell } from "@/components/ui/Ruled";
-import { hypothesisCountText, questionCountText } from "@/lib/registry";
+import {
+  claimCountText,
+  evidenceCountText,
+  hypothesisCountText,
+  questionCountText,
+} from "@/lib/registry";
 
 const registers = [
   {
@@ -22,9 +27,13 @@ const registers = [
 export function ActivityOverview({
   questionCount,
   hypothesisCount,
+  claimCount,
+  evidenceCount,
 }: {
   questionCount: number | null;
   hypothesisCount: number | null;
+  claimCount: number | null;
+  evidenceCount: number | null;
 }) {
   const questionMessage =
     questionCount === null
@@ -34,6 +43,12 @@ export function ActivityOverview({
     hypothesisCount === null
       ? "The observatory could not load hypotheses."
       : hypothesisCountText(hypothesisCount);
+  const claimMessage =
+    claimCount === null ? "The observatory could not load claims." : claimCountText(claimCount);
+  const evidenceMessage =
+    evidenceCount === null
+      ? "The observatory could not load evidence."
+      : evidenceCountText(evidenceCount);
 
   return (
     <section aria-labelledby="research-activity">
@@ -63,6 +78,24 @@ export function ActivityOverview({
           {hypothesisCount !== null ? (
             <Link href="/hypotheses" className="mt-3 inline-block text-sm text-accent">
               View hypotheses
+            </Link>
+          ) : null}
+        </RuledCell>
+        <RuledCell>
+          <h3 className="text-sm font-medium text-foreground">Claims</h3>
+          <p className="mt-2 text-sm leading-6 text-muted">{claimMessage}</p>
+          {claimCount !== null ? (
+            <Link href="/claims" className="mt-3 inline-block text-sm text-accent">
+              View claims
+            </Link>
+          ) : null}
+        </RuledCell>
+        <RuledCell>
+          <h3 className="text-sm font-medium text-foreground">Evidence</h3>
+          <p className="mt-2 text-sm leading-6 text-muted">{evidenceMessage}</p>
+          {evidenceCount !== null ? (
+            <Link href="/evidence" className="mt-3 inline-block text-sm text-accent">
+              View evidence
             </Link>
           ) : null}
         </RuledCell>

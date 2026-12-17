@@ -2,8 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { getQuestion, getQuestionHypotheses } from "@/lib/api";
-import { hypothesisCountText, isRegistryId, priorityLabel, statusLabel, statusTone } from "@/lib/registry";
+import { getQuestion, getQuestionClaims, getQuestionHypotheses } from "@/lib/api";
+import {
+  claimCountText,
+  hypothesisCountText,
+  isRegistryId,
+  priorityLabel,
+  statusLabel,
+  statusTone,
+} from "@/lib/registry";
 
 type QuestionPageProps = {
   params: Promise<{ questionId: string }>;
@@ -33,11 +40,17 @@ export default async function QuestionDetailPage({ params }: QuestionPageProps) 
     );
   }
 
-  const hypotheses = await getQuestionHypotheses(questionId);
+  const [hypotheses, claims] = await Promise.all([
+    getQuestionHypotheses(questionId),
+    getQuestionClaims(questionId),
+  ]);
   const tone = statusTone(question.record.status);
   const hypothesisMessage = hypotheses.ok
     ? hypothesisCountText(hypotheses.items.length)
     : "The observatory could not load hypotheses.";
+  const claimMessage = claims.ok
+    ? claimCountText(claims.items.length)
+    : "The observatory could not load claims.";
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
@@ -85,6 +98,33 @@ export default async function QuestionDetailPage({ params }: QuestionPageProps) 
                   <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.14em] text-quiet">
                     {statusLabel(hypothesis.status)}
                   </p>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      </section>
+      <section aria-labelledby="question-claims" className="max-w-3xl">
+        <h2
+          id="question-claims"
+          className="mb-3 font-mono text-[11px] uppercase tracking-[0.16em] text-quiet"
+        >
+          Claims
+        </h2>
+        <div className="border border-line bg-surface px-5 py-5">
+          <p className="text-sm leading-6 text-muted">{claimMessage}</p>
+          {claims.ok && claims.items.length === 0 ? (
+            <p className="mt-2 text-sm leading-6 text-quiet">
+              A claim is an auditable proposition. It is not automatically a fact.
+            </p>
+          ) : null}
+          {claims.ok && claims.items.length > 0 ? (
+            <ul className="mt-4 flex flex-col gap-3">
+              {claims.items.map((claim) => (
+                <li key={claim.id}>
+                  <Link href={`/claims/${claim.id}`} className="text-sm text-foreground hover:text-accent">
+                    {claim.statement}
+                  </Link>
                 </li>
               ))}
             </ul>

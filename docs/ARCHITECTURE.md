@@ -101,6 +101,8 @@ Initial route families:
 - `/api/v1/projects`
 - `/api/v1/questions`
 - `/api/v1/hypotheses`
+- `/api/v1/claims`
+- `/api/v1/evidence`
 - `/api/v1/runs`
 - `/api/v1/runs/{id}/events`
 - `/api/v1/reports`
@@ -111,7 +113,13 @@ Research records form this chain:
 ResearchProgramme → ResearchProject → ResearchQuestion → ResearchHypothesis
 ```
 
-A question may hold several competing hypotheses. Hypothesis status is a workflow marker. It does not record scientific truth, and registering a hypothesis does not accept it. Evidence and claims stay outside the hypothesis record.
+A question may also hold claims. Claims connect to evidence through an explicit relation:
+
+```text
+ResearchQuestion → ResearchClaim → ResearchClaimEvidence → ResearchEvidence
+```
+
+A claim may point at a hypothesis, but it does not have to. The relation is `supports`, `challenges`, or `contextualizes`. One evidence record may support one claim and challenge another. Adding a link does not change claim status. Hypothesis status remains a workflow marker and is not a scientific verdict. Claim status is a recorded assessment, not a score computed from evidence. Provenance stays on the evidence record. Empty provenance means the source facts were not recorded.
 
 SSE is used for one-way run progress. Persisted events remain the source of truth; SSE is a delivery mechanism, not the audit log.
 

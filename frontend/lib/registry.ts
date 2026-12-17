@@ -26,11 +26,35 @@ export const questionPriorities = ["low", "normal", "high"] as const;
 
 export const hypothesisStatuses = ["draft", "proposed", "under_review", "archived"] as const;
 
+export const claimStatuses = [
+  "proposed",
+  "supported",
+  "challenged",
+  "mixed",
+  "unresolved",
+  "rejected",
+] as const;
+
+export const evidenceTypes = [
+  "source_document",
+  "research_paper",
+  "dataset",
+  "experiment",
+  "observation",
+  "model_output",
+  "other",
+] as const;
+
+export const claimEvidenceRelations = ["supports", "challenges", "contextualizes"] as const;
+
 export type ProgrammeStatus = (typeof programmeStatuses)[number];
 export type ProjectStatus = (typeof projectStatuses)[number];
 export type QuestionStatus = (typeof questionStatuses)[number];
 export type QuestionPriority = (typeof questionPriorities)[number];
 export type HypothesisStatus = (typeof hypothesisStatuses)[number];
+export type ClaimStatus = (typeof claimStatuses)[number];
+export type EvidenceType = (typeof evidenceTypes)[number];
+export type ClaimEvidenceRelation = (typeof claimEvidenceRelations)[number];
 
 export type ResearchProgramme = {
   id: string;
@@ -87,6 +111,61 @@ export type ResearchHypothesis = {
   created_at: string;
   updated_at: string;
   question: HypothesisQuestion;
+};
+
+export type EvidenceProvenance = {
+  source_identity: string | null;
+  source_url: string | null;
+  source_reference: string | null;
+  collection_method: string | null;
+  collected_at: string | null;
+  responsible_actor: string | null;
+  version: string | null;
+  checksum: string | null;
+};
+
+export type ResearchClaim = {
+  id: string;
+  question_id: string;
+  hypothesis_id: string | null;
+  slug: string;
+  statement: string;
+  explanation: string | null;
+  status: ClaimStatus;
+  created_at: string;
+  updated_at: string;
+  question: HypothesisQuestion;
+  hypothesis: HypothesisQuestion | null;
+};
+
+export type ResearchEvidenceRecord = {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  evidence_type: EvidenceType;
+  source_url: string | null;
+  source_reference: string | null;
+  methodology: string | null;
+  provenance: EvidenceProvenance;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ClaimEvidenceLink = {
+  id: string;
+  relation: ClaimEvidenceRelation;
+  rationale: string | null;
+  created_at: string;
+  evidence: ResearchEvidenceRecord;
+};
+
+export type EvidenceClaimLink = {
+  id: string;
+  relation: ClaimEvidenceRelation;
+  rationale: string | null;
+  created_at: string;
+  claim: ResearchClaim;
 };
 
 export type RecordResult<T> =
@@ -366,6 +445,232 @@ export function parseHypothesisList(body: unknown): RegistryResult<ResearchHypot
   return { ok: true, items };
 }
 
+function readSummary(value: unknown): HypothesisQuestion | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const id = readUuid(value.id);
+  const slug = readSlug(value.slug);
+  const title = readText(value.title, 200);
+  if (!id || !slug || !title) {
+    return null;
+  }
+  return { id, slug, title };
+}
+
+function readProvenance(value: unknown): EvidenceProvenance | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const textField = (key: string): string | null | undefined =>
+    readOptionalText(value[key], 2000);
+  const sourceIdentity = textField("source_identity");
+  const sourceUrl = textField("source_url");
+  const sourceReference = textField("source_reference");
+  const collectionMethod = textField("collection_method");
+  const responsibleActor = textField("responsible_actor");
+  const version = textField("version");
+  const checksum = textField("checksum");
+  const collectedAt =
+    value.collected_at === null || value.collected_at === undefined
+      ? null
+      : readTimestamp(value.collected_at);
+  if (
+    sourceIdentity === undefined ||
+    sourceUrl === undefined ||
+    sourceReference === undefined ||
+    collectionMethod === undefined ||
+    responsibleActor === undefined ||
+    version === undefined ||
+    checksum === undefined ||
+    collectedAt === null && value.collected_at !== null && value.collected_at !== undefined
+  ) {
+    return null;
+  }
+  return {
+    source_identity: sourceIdentity,
+    source_url: sourceUrl,
+    source_reference: sourceReference,
+    collection_method: collectionMethod,
+    collected_at: collectedAt,
+    responsible_actor: responsibleActor,
+    version,
+    checksum,
+  };
+}
+
+export function parseClaim(item: unknown): ResearchClaim | null {
+  if (!isRecord(item)) {
+    return null;
+  }
+  const id = readUuid(item.id);
+  const questionId = readUuid(item.question_id);
+  const hypothesisId =
+    item.hypothesis_id === null || item.hypothesis_id === undefined
+      ? null
+      : readUuid(item.hypothesis_id);
+  const slug = readSlug(item.slug);
+  const statement = readText(item.statement, 8000);
+  const explanation = readOptionalText(item.explanation, 8000);
+  const status = readStatus(item.status, claimStatuses);
+  const createdAt = readTimestamp(item.created_at);
+  const updatedAt = readTimestamp(item.updated_at);
+  const question = readSummary(item.question);
+  const hypothesis =
+    item.hypothesis === null || item.hypothesis === undefined
+      ? null
+      : readSummary(item.hypothesis);
+  if (
+    !id ||
+    !questionId ||
+    hypothesisId === undefined ||
+    (hypothesisId !== null && !hypothesisId) ||
+    !slug ||
+    !statement ||
+    explanation === undefined ||
+    !status ||
+    !createdAt ||
+    !updatedAt ||
+    !question ||
+    question.id !== questionId ||
+    (item.hypothesis !== null && item.hypothesis !== undefined && !hypothesis)
+  ) {
+    return null;
+  }
+  return {
+    id,
+    question_id: questionId,
+    hypothesis_id: hypothesisId,
+    slug,
+    statement,
+    explanation,
+    status,
+    created_at: createdAt,
+    updated_at: updatedAt,
+    question,
+    hypothesis,
+  };
+}
+
+export function parseClaimList(body: unknown): RegistryResult<ResearchClaim> {
+  if (!isRecord(body) || !Array.isArray(body.items)) {
+    return { ok: false };
+  }
+  const items: ResearchClaim[] = [];
+  for (const item of body.items) {
+    const claim = parseClaim(item);
+    if (!claim) {
+      return { ok: false };
+    }
+    items.push(claim);
+  }
+  return { ok: true, items };
+}
+
+export function parseEvidence(item: unknown): ResearchEvidenceRecord | null {
+  if (!isRecord(item)) {
+    return null;
+  }
+  const id = readUuid(item.id);
+  const slug = readSlug(item.slug);
+  const title = readText(item.title, 200);
+  const description = readText(item.description, 8000);
+  const evidenceType = readStatus(item.evidence_type, evidenceTypes);
+  const sourceUrl = readOptionalText(item.source_url, 2000);
+  const sourceReference = readOptionalText(item.source_reference, 2000);
+  const methodology = readOptionalText(item.methodology, 8000);
+  const provenance = readProvenance(item.provenance ?? {});
+  const createdAt = readTimestamp(item.created_at);
+  const updatedAt = readTimestamp(item.updated_at);
+  if (
+    !id ||
+    !slug ||
+    !title ||
+    !description ||
+    !evidenceType ||
+    sourceUrl === undefined ||
+    sourceReference === undefined ||
+    methodology === undefined ||
+    !provenance ||
+    !createdAt ||
+    !updatedAt
+  ) {
+    return null;
+  }
+  return {
+    id,
+    slug,
+    title,
+    description,
+    evidence_type: evidenceType,
+    source_url: sourceUrl,
+    source_reference: sourceReference,
+    methodology,
+    provenance,
+    created_at: createdAt,
+    updated_at: updatedAt,
+  };
+}
+
+export function parseEvidenceList(body: unknown): RegistryResult<ResearchEvidenceRecord> {
+  if (!isRecord(body) || !Array.isArray(body.items)) {
+    return { ok: false };
+  }
+  const items: ResearchEvidenceRecord[] = [];
+  for (const item of body.items) {
+    const record = parseEvidence(item);
+    if (!record) {
+      return { ok: false };
+    }
+    items.push(record);
+  }
+  return { ok: true, items };
+}
+
+export function parseClaimEvidenceList(body: unknown): RegistryResult<ClaimEvidenceLink> {
+  if (!isRecord(body) || !Array.isArray(body.items)) {
+    return { ok: false };
+  }
+  const items: ClaimEvidenceLink[] = [];
+  for (const item of body.items) {
+    if (!isRecord(item)) {
+      return { ok: false };
+    }
+    const id = readUuid(item.id);
+    const relation = readStatus(item.relation, claimEvidenceRelations);
+    const rationale = readOptionalText(item.rationale, 8000);
+    const createdAt = readTimestamp(item.created_at);
+    const evidence = parseEvidence(item.evidence);
+    if (!id || !relation || rationale === undefined || !createdAt || !evidence) {
+      return { ok: false };
+    }
+    items.push({ id, relation, rationale, created_at: createdAt, evidence });
+  }
+  return { ok: true, items };
+}
+
+export function parseEvidenceClaimList(body: unknown): RegistryResult<EvidenceClaimLink> {
+  if (!isRecord(body) || !Array.isArray(body.items)) {
+    return { ok: false };
+  }
+  const items: EvidenceClaimLink[] = [];
+  for (const item of body.items) {
+    if (!isRecord(item)) {
+      return { ok: false };
+    }
+    const id = readUuid(item.id);
+    const relation = readStatus(item.relation, claimEvidenceRelations);
+    const rationale = readOptionalText(item.rationale, 8000);
+    const createdAt = readTimestamp(item.created_at);
+    const claim = parseClaim(item.claim);
+    if (!id || !relation || rationale === undefined || !createdAt || !claim) {
+      return { ok: false };
+    }
+    items.push({ id, relation, rationale, created_at: createdAt, claim });
+  }
+  return { ok: true, items };
+}
+
 export function questionCountText(count: number): string {
   if (count === 0) {
     return "No research questions recorded yet.";
@@ -395,7 +700,7 @@ export function featuredProgramme(items: ResearchProgramme[]): ResearchProgramme
 }
 
 export function statusLabel(
-  status: ProgrammeStatus | ProjectStatus | QuestionStatus | HypothesisStatus,
+  status: ProgrammeStatus | ProjectStatus | QuestionStatus | HypothesisStatus | ClaimStatus,
 ): string {
   switch (status) {
     case "preparing":
@@ -422,11 +727,21 @@ export function statusLabel(
       return "Proposed";
     case "under_review":
       return "Under review";
+    case "supported":
+      return "Supported";
+    case "challenged":
+      return "Challenged";
+    case "mixed":
+      return "Mixed";
+    case "unresolved":
+      return "Unresolved";
+    case "rejected":
+      return "Rejected";
   }
 }
 
 export function statusTone(
-  status: ProgrammeStatus | ProjectStatus | QuestionStatus | HypothesisStatus,
+  status: ProgrammeStatus | ProjectStatus | QuestionStatus | HypothesisStatus | ClaimStatus,
 ): "caution" | "accent" | "quiet" {
   if (
     status === "preparing" ||
@@ -434,7 +749,9 @@ export function statusTone(
     status === "open" ||
     status === "suspended" ||
     status === "proposed" ||
-    status === "under_review"
+    status === "under_review" ||
+    status === "challenged" ||
+    status === "mixed"
   ) {
     return "caution";
   }
@@ -442,11 +759,62 @@ export function statusTone(
     status === "active" ||
     status === "completed" ||
     status === "investigating" ||
-    status === "answered"
+    status === "answered" ||
+    status === "supported"
   ) {
     return "accent";
   }
   return "quiet";
+}
+
+export function relationLabel(relation: ClaimEvidenceRelation): string {
+  switch (relation) {
+    case "supports":
+      return "Supports";
+    case "challenges":
+      return "Challenges";
+    case "contextualizes":
+      return "Contextualizes";
+  }
+}
+
+export function evidenceTypeLabel(evidenceType: EvidenceType): string {
+  switch (evidenceType) {
+    case "source_document":
+      return "Source document";
+    case "research_paper":
+      return "Research paper";
+    case "dataset":
+      return "Dataset";
+    case "experiment":
+      return "Experiment";
+    case "observation":
+      return "Observation";
+    case "model_output":
+      return "Model output";
+    case "other":
+      return "Other";
+  }
+}
+
+export function claimCountText(count: number): string {
+  if (count === 0) {
+    return "No claims registered yet.";
+  }
+  if (count === 1) {
+    return "1 claim registered.";
+  }
+  return `${count} claims registered.`;
+}
+
+export function evidenceCountText(count: number): string {
+  if (count === 0) {
+    return "No evidence registered yet.";
+  }
+  if (count === 1) {
+    return "1 evidence record registered.";
+  }
+  return `${count} evidence records registered.`;
 }
 
 export function priorityLabel(priority: QuestionPriority): string {
