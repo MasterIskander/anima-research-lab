@@ -15,6 +15,11 @@ export const registers = [
     statement: "No research questions recorded yet.",
   },
   {
+    slug: "hypotheses",
+    label: "Hypotheses",
+    statement: "No hypotheses registered yet.",
+  },
+  {
     slug: "runs",
     label: "Research Runs",
     statement: "No research runs yet.",

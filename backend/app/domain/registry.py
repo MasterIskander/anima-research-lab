@@ -29,3 +29,10 @@ class QuestionPriority(StrEnum):
     LOW = "low"
     NORMAL = "normal"
     HIGH = "high"
+
+
+class HypothesisStatus(StrEnum):
+    DRAFT = "draft"
+    PROPOSED = "proposed"
+    UNDER_REVIEW = "under_review"
+    ARCHIVED = "archived"

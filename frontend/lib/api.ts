@@ -6,6 +6,8 @@ import {
   type UpstreamBody,
 } from "@/lib/laboratory-status";
 import {
+  parseHypothesis,
+  parseHypothesisList,
   parseProgrammeList,
   parseProject,
   parseProjectList,
@@ -13,6 +15,7 @@ import {
   parseQuestionList,
   type RecordResult,
   type RegistryResult,
+  type ResearchHypothesis,
   type ResearchProgramme,
   type ResearchProject,
   type ResearchQuestion,
@@ -138,6 +141,50 @@ export const getQuestion = cache(
       return { ok: false, status: upstream.status };
     }
     const record = parseQuestion(upstream.body);
+    if (!record) {
+      return { ok: false, status: upstream.status };
+    }
+    return { ok: true, record };
+  },
+);
+
+export const getHypotheses = cache(async (): Promise<RegistryResult<ResearchHypothesis>> => {
+  await connection();
+  const upstream = await fetchUpstream("/api/v1/hypotheses", MAX_REGISTRY_CHARS);
+  if (!upstream?.ok) {
+    return { ok: false };
+  }
+  return parseHypothesisList(upstream.body);
+});
+
+export const getQuestionHypotheses = cache(
+  async (questionId: string): Promise<RegistryResult<ResearchHypothesis>> => {
+    await connection();
+    const upstream = await fetchUpstream(
+      `/api/v1/questions/${questionId}/hypotheses`,
+      MAX_REGISTRY_CHARS,
+    );
+    if (!upstream?.ok) {
+      return { ok: false };
+    }
+    return parseHypothesisList(upstream.body);
+  },
+);
+
+export const getHypothesis = cache(
+  async (hypothesisId: string): Promise<RecordResult<ResearchHypothesis>> => {
+    await connection();
+    const upstream = await fetchUpstream(
+      `/api/v1/hypotheses/${hypothesisId}`,
+      MAX_REGISTRY_CHARS,
+    );
+    if (!upstream) {
+      return { ok: false, status: null };
+    }
+    if (!upstream.ok) {
+      return { ok: false, status: upstream.status };
+    }
+    const record = parseHypothesis(upstream.body);
     if (!record) {
       return { ok: false, status: upstream.status };
     }

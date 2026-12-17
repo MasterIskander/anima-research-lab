@@ -3,6 +3,8 @@ import { describe, it } from "node:test";
 
 import {
   featuredProgramme,
+  hypothesisCountText,
+  parseHypothesisList,
   parseProgrammeList,
   parseProjectList,
   parseQuestionList,
@@ -65,6 +67,45 @@ describe("parseQuestionList", () => {
       ],
     });
     assert.deepEqual(result, { ok: false });
+  });
+});
+
+describe("parseHypothesisList", () => {
+  it("accepts an empty register", () => {
+    assert.deepEqual(parseHypothesisList({ items: [] }), { ok: true, items: [] });
+  });
+
+  it("rejects a status that would mean scientific truth", () => {
+    const result = parseHypothesisList({
+      items: [
+        {
+          id: "11111111-1111-4111-8111-111111111111",
+          question_id: "22222222-2222-4222-8222-222222222222",
+          slug: "competing-account",
+          title: "A proposition",
+          statement: "Something might be the case.",
+          rationale: null,
+          scope: null,
+          status: "true",
+          created_at: "2026-12-17T19:00:00Z",
+          updated_at: "2026-12-17T19:00:00Z",
+          question: {
+            id: "22222222-2222-4222-8222-222222222222",
+            slug: "operational-evidence-criteria",
+            title: "A question",
+          },
+        },
+      ],
+    });
+    assert.deepEqual(result, { ok: false });
+  });
+});
+
+describe("hypothesisCountText", () => {
+  it("uses the supplied count", () => {
+    assert.equal(hypothesisCountText(0), "No hypotheses registered yet.");
+    assert.equal(hypothesisCountText(1), "1 hypothesis registered.");
+    assert.equal(hypothesisCountText(2), "2 hypotheses registered.");
   });
 });
 

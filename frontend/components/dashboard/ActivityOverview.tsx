@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { SectionHeading } from "@/components/dashboard/SectionHeading";
 import { Ruled, RuledCell } from "@/components/ui/Ruled";
-import { questionCountText } from "@/lib/registry";
+import { hypothesisCountText, questionCountText } from "@/lib/registry";
 
 const registers = [
   {
@@ -19,11 +19,21 @@ const registers = [
   },
 ] as const;
 
-export function ActivityOverview({ questionCount }: { questionCount: number | null }) {
+export function ActivityOverview({
+  questionCount,
+  hypothesisCount,
+}: {
+  questionCount: number | null;
+  hypothesisCount: number | null;
+}) {
   const questionMessage =
     questionCount === null
       ? "The observatory could not load research questions."
       : questionCountText(questionCount);
+  const hypothesisMessage =
+    hypothesisCount === null
+      ? "The observatory could not load hypotheses."
+      : hypothesisCountText(hypothesisCount);
 
   return (
     <section aria-labelledby="research-activity">
@@ -44,6 +54,15 @@ export function ActivityOverview({ questionCount }: { questionCount: number | nu
           {questionCount !== null ? (
             <Link href="/questions" className="mt-3 inline-block text-sm text-accent">
               View questions
+            </Link>
+          ) : null}
+        </RuledCell>
+        <RuledCell>
+          <h3 className="text-sm font-medium text-foreground">Hypotheses</h3>
+          <p className="mt-2 text-sm leading-6 text-muted">{hypothesisMessage}</p>
+          {hypothesisCount !== null ? (
+            <Link href="/hypotheses" className="mt-3 inline-block text-sm text-accent">
+              View hypotheses
             </Link>
           ) : null}
         </RuledCell>

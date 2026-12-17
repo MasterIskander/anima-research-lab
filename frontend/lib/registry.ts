@@ -24,10 +24,13 @@ export const questionStatuses = [
 
 export const questionPriorities = ["low", "normal", "high"] as const;
 
+export const hypothesisStatuses = ["draft", "proposed", "under_review", "archived"] as const;
+
 export type ProgrammeStatus = (typeof programmeStatuses)[number];
 export type ProjectStatus = (typeof projectStatuses)[number];
 export type QuestionStatus = (typeof questionStatuses)[number];
 export type QuestionPriority = (typeof questionPriorities)[number];
+export type HypothesisStatus = (typeof hypothesisStatuses)[number];
 
 export type ResearchProgramme = {
   id: string;
@@ -65,6 +68,26 @@ export type ResearchQuestion = {
 export type RegistryResult<T> =
   | { ok: true; items: T[] }
   | { ok: false };
+
+export type HypothesisQuestion = {
+  id: string;
+  slug: string;
+  title: string;
+};
+
+export type ResearchHypothesis = {
+  id: string;
+  question_id: string;
+  slug: string;
+  title: string;
+  statement: string;
+  rationale: string | null;
+  scope: string | null;
+  status: HypothesisStatus;
+  created_at: string;
+  updated_at: string;
+  question: HypothesisQuestion;
+};
 
 export type RecordResult<T> =
   | { ok: true; record: T }
@@ -261,6 +284,88 @@ export function parseProject(item: unknown): ResearchProject | null {
   return parsed.items[0] ?? null;
 }
 
+function readOptionalText(value: unknown, maxLength: number): string | null | undefined {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  if (typeof value !== "string") {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  if (trimmed.length === 0) {
+    return null;
+  }
+  if (trimmed.length > maxLength) {
+    return undefined;
+  }
+  return trimmed;
+}
+
+export function parseHypothesis(item: unknown): ResearchHypothesis | null {
+  if (!isRecord(item) || !isRecord(item.question)) {
+    return null;
+  }
+  const id = readUuid(item.id);
+  const questionId = readUuid(item.question_id);
+  const slug = readSlug(item.slug);
+  const title = readText(item.title, 200);
+  const statement = readText(item.statement, 8000);
+  const rationale = readOptionalText(item.rationale, 8000);
+  const scope = readOptionalText(item.scope, 8000);
+  const status = readStatus(item.status, hypothesisStatuses);
+  const createdAt = readTimestamp(item.created_at);
+  const updatedAt = readTimestamp(item.updated_at);
+  const relatedId = readUuid(item.question.id);
+  const relatedSlug = readSlug(item.question.slug);
+  const relatedTitle = readText(item.question.title, 200);
+  if (
+    !id ||
+    !questionId ||
+    !slug ||
+    !title ||
+    !statement ||
+    rationale === undefined ||
+    scope === undefined ||
+    !status ||
+    !createdAt ||
+    !updatedAt ||
+    !relatedId ||
+    !relatedSlug ||
+    !relatedTitle ||
+    relatedId !== questionId
+  ) {
+    return null;
+  }
+  return {
+    id,
+    question_id: questionId,
+    slug,
+    title,
+    statement,
+    rationale,
+    scope,
+    status,
+    created_at: createdAt,
+    updated_at: updatedAt,
+    question: { id: relatedId, slug: relatedSlug, title: relatedTitle },
+  };
+}
+
+export function parseHypothesisList(body: unknown): RegistryResult<ResearchHypothesis> {
+  if (!isRecord(body) || !Array.isArray(body.items)) {
+    return { ok: false };
+  }
+  const items: ResearchHypothesis[] = [];
+  for (const item of body.items) {
+    const hypothesis = parseHypothesis(item);
+    if (!hypothesis) {
+      return { ok: false };
+    }
+    items.push(hypothesis);
+  }
+  return { ok: true, items };
+}
+
 export function questionCountText(count: number): string {
   if (count === 0) {
     return "No research questions recorded yet.";
@@ -271,6 +376,16 @@ export function questionCountText(count: number): string {
   return `${count} research questions recorded.`;
 }
 
+export function hypothesisCountText(count: number): string {
+  if (count === 0) {
+    return "No hypotheses registered yet.";
+  }
+  if (count === 1) {
+    return "1 hypothesis registered.";
+  }
+  return `${count} hypotheses registered.`;
+}
+
 export function isRegistryId(value: string): boolean {
   return UUID_PATTERN.test(value);
 }
@@ -279,7 +394,9 @@ export function featuredProgramme(items: ResearchProgramme[]): ResearchProgramme
   return items.find((item) => item.slug === "project-sentience") ?? items[0] ?? null;
 }
 
-export function statusLabel(status: ProgrammeStatus | ProjectStatus | QuestionStatus): string {
+export function statusLabel(
+  status: ProgrammeStatus | ProjectStatus | QuestionStatus | HypothesisStatus,
+): string {
   switch (status) {
     case "preparing":
       return "Preparing";
@@ -301,17 +418,23 @@ export function statusLabel(status: ProgrammeStatus | ProjectStatus | QuestionSt
       return "Answered";
     case "suspended":
       return "Suspended";
+    case "proposed":
+      return "Proposed";
+    case "under_review":
+      return "Under review";
   }
 }
 
 export function statusTone(
-  status: ProgrammeStatus | ProjectStatus | QuestionStatus,
+  status: ProgrammeStatus | ProjectStatus | QuestionStatus | HypothesisStatus,
 ): "caution" | "accent" | "quiet" {
   if (
     status === "preparing" ||
     status === "paused" ||
     status === "open" ||
-    status === "suspended"
+    status === "suspended" ||
+    status === "proposed" ||
+    status === "under_review"
   ) {
     return "caution";
   }

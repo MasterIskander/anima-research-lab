@@ -4,7 +4,7 @@ import { ActivityOverview } from "@/components/dashboard/ActivityOverview";
 import { Principles } from "@/components/dashboard/Principles";
 import { ProgrammeCard } from "@/components/dashboard/ProgrammeCard";
 import { StatusOverview } from "@/components/dashboard/StatusOverview";
-import { getLaboratoryStatus, getProgrammes, getQuestions } from "@/lib/api";
+import { getHypotheses, getLaboratoryStatus, getProgrammes, getQuestions } from "@/lib/api";
 import { featuredProgramme } from "@/lib/registry";
 
 export const metadata: Metadata = {
@@ -12,10 +12,11 @@ export const metadata: Metadata = {
 };
 
 export default async function OverviewPage() {
-  const [status, programmes, questions] = await Promise.all([
+  const [status, programmes, questions, hypotheses] = await Promise.all([
     getLaboratoryStatus(),
     getProgrammes(),
     getQuestions(),
+    getHypotheses(),
   ]);
   const programme = programmes.ok ? featuredProgramme(programmes.items) : null;
 
@@ -35,7 +36,10 @@ export default async function OverviewPage() {
       </header>
       <StatusOverview status={status} />
       <ProgrammeCard programme={programme} error={!programmes.ok} />
-      <ActivityOverview questionCount={questions.ok ? questions.items.length : null} />
+      <ActivityOverview
+        questionCount={questions.ok ? questions.items.length : null}
+        hypothesisCount={hypotheses.ok ? hypotheses.items.length : null}
+      />
       <Principles />
     </div>
   );

@@ -100,9 +100,18 @@ Initial route families:
 - `/api/v1/programmes`
 - `/api/v1/projects`
 - `/api/v1/questions`
+- `/api/v1/hypotheses`
 - `/api/v1/runs`
 - `/api/v1/runs/{id}/events`
 - `/api/v1/reports`
+
+Research records form this chain:
+
+```text
+ResearchProgramme → ResearchProject → ResearchQuestion → ResearchHypothesis
+```
+
+A question may hold several competing hypotheses. Hypothesis status is a workflow marker. It does not record scientific truth, and registering a hypothesis does not accept it. Evidence and claims stay outside the hypothesis record.
 
 SSE is used for one-way run progress. Persisted events remain the source of truth; SSE is a delivery mechanism, not the audit log.
 

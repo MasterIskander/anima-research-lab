@@ -15,6 +15,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.domain.registry import (
+    HypothesisStatus,
     ProgrammeStatus,
     ProjectStatus,
     QuestionPriority,
@@ -169,3 +170,57 @@ class ResearchQuestion(Base):
     )
 
     project: Mapped[ResearchProject] = relationship(back_populates="questions")
+    hypotheses: Mapped[list["ResearchHypothesis"]] = relationship(back_populates="question")
+
+
+class ResearchHypothesis(Base):
+    __tablename__ = "research_hypotheses"
+    __table_args__ = (
+        UniqueConstraint(
+            "question_id",
+            "slug",
+            name="uq_research_hypotheses_question_slug",
+        ),
+        CheckConstraint("length(slug) > 0", name="ck_research_hypotheses_slug_not_empty"),
+        CheckConstraint("length(title) > 0", name="ck_research_hypotheses_title_not_empty"),
+        CheckConstraint("length(statement) > 0", name="ck_research_hypotheses_statement_not_empty"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    question_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey(
+            "research_questions.id",
+            name="fk_research_hypotheses_question_id",
+            ondelete="RESTRICT",
+        ),
+        nullable=False,
+    )
+    slug: Mapped[str] = mapped_column(String(120), nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    statement: Mapped[str] = mapped_column(Text, nullable=False)
+    rationale: Mapped[str | None] = mapped_column(Text, nullable=True)
+    scope: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[HypothesisStatus] = mapped_column(
+        Enum(
+            HypothesisStatus,
+            name="hypothesis_status",
+            native_enum=True,
+            values_callable=_enum_values,
+        ),
+        nullable=False,
+        index=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )
+
+    question: Mapped[ResearchQuestion] = relationship(back_populates="hypotheses")

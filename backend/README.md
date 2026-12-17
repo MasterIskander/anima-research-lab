@@ -34,11 +34,16 @@ Do not run `alembic downgrade` against the development database unless you inten
 ResearchProgramme
   -> ResearchProject
     -> ResearchQuestion
+      -> ResearchHypothesis
 ```
 
-A programme groups projects. A project holds the questions under investigation. A question slug is unique within its project, so two projects may use the same slug.
+A programme groups projects. A project holds the questions under investigation. A question may have several competing hypotheses. A hypothesis slug is unique within its question.
 
-Questions do not store findings, evidence, or hypotheses. Those records are not part of this revision.
+A hypothesis is a proposition under consideration. It is not evidence, and it is not a claim that has been verified. Registering a hypothesis does not mean it has been accepted. Contradictory hypotheses stay side by side. Nothing ranks them by popularity or votes.
+
+`status` on a hypothesis is a workflow state: `draft`, `proposed`, `under_review`, or `archived`. It does not say whether the proposition is true or false. Later evidence may support, challenge, or contextualize a hypothesis without automatically changing that status. ANIMA does not compute a truth score.
+
+The initial PROJECT SENTIENCE question is registered without hypotheses. An empty hypothesis list is a valid laboratory state.
 
 ## Registry API
 
@@ -51,9 +56,16 @@ Questions do not store findings, evidence, or hypotheses. Those records are not 
 | GET | `/api/v1/projects/{project_id}/questions` | List questions for a project |
 | GET | `/api/v1/questions` | List questions |
 | GET | `/api/v1/questions/{question_id}` | Read one question |
+| GET | `/api/v1/questions/{question_id}/hypotheses` | List hypotheses for a question |
+| GET | `/api/v1/hypotheses` | List hypotheses |
+| GET | `/api/v1/hypotheses/{hypothesis_id}` | Read one hypothesis |
 
 `GET /api/v1/questions` accepts optional `project_id` and `status` query parameters.
 
 `GET /api/v1/projects/{project_id}/questions` accepts an optional `status` query parameter. An unknown project returns 404. A project with no matching questions returns an empty list.
+
+`GET /api/v1/hypotheses` accepts optional `question_id` and `status` query parameters. `status` filters workflow state only.
+
+`GET /api/v1/questions/{question_id}/hypotheses` accepts an optional `status` query parameter. An unknown question returns 404. A question with no hypotheses returns an empty list.
 
 Interactive schemas are served at `/docs`.
