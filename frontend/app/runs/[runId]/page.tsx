@@ -2,9 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { getRun, getRunEvents } from "@/lib/api";
+import { getRun, getRunEvents, getRunSteps } from "@/lib/api";
 import { displayPayload, formatActor, formatEventTimestamp, type JsonValue } from "@/lib/events";
 import { isRegistryId } from "@/lib/registry";
+import {
+  emptyStepsText,
+  executionIsSimulated,
+  simulationBanner,
+  stepLoadErrorText,
+  stringList,
+} from "@/lib/steps";
 import {
   completionIsNotTruth,
   lifecycleView,
@@ -43,6 +50,7 @@ export default async function RunDetailPage({ params }: RunPageProps) {
 
   const run = loaded.record;
   const events = await getRunEvents(runId);
+  const steps = await getRunSteps(runId);
   const tone = runStatusTone(run.status);
   const lifecycle = lifecycleView(run.status);
   const toneClass =
@@ -150,6 +158,61 @@ export default async function RunDetailPage({ params }: RunPageProps) {
         </p>
       ) : null}
       <p className="max-w-3xl text-sm leading-6 text-quiet">{completionIsNotTruth}</p>
+
+      <section className="max-w-3xl">
+        <h2 className="text-lg font-medium tracking-tight text-foreground">Execution steps</h2>
+        {!steps.ok ? <p className="mt-3 text-sm leading-6 text-muted">{stepLoadErrorText}</p> : null}
+        {steps.ok && steps.items.length === 0 ? (
+          <p className="mt-3 text-sm leading-6 text-muted">{emptyStepsText}</p>
+        ) : null}
+        {steps.ok && executionIsSimulated(steps.items) ? (
+          <p className="mt-3 text-sm leading-6 text-muted">{simulationBanner}</p>
+        ) : null}
+        {steps.ok && steps.items.length > 0 ? (
+          <ol className="mt-3 flex flex-col gap-3">
+            {steps.items.map((step) => (
+              <li key={step.id} className="border border-line bg-surface px-4 py-4">
+                <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-quiet">
+                  {step.sequence} · {step.phase} · {step.status}
+                </p>
+                <h3 className="mt-2 text-base font-medium text-foreground">
+                  {step.role.title} · {step.agent.display_name}
+                </h3>
+                <p className="mt-2 text-sm text-muted">
+                  {step.provider_key} · {step.model_key} · profile v{step.model_profile_version}
+                  {" · "}role v{step.role_version}
+                </p>
+                <p className="mt-2 text-sm text-quiet">
+                  {step.started_at ? `Started ${step.started_at}` : "Not started."}
+                  {" · "}
+                  {step.completed_at ? `Completed ${step.completed_at}` : "Not completed."}
+                </p>
+                {step.error_code ? (
+                  <p className="mt-2 text-sm text-caution">Error code: {step.error_code}</p>
+                ) : null}
+                {typeof step.output_payload?.summary === "string" ? (
+                  <p className="mt-3 text-sm leading-6 text-foreground">{step.output_payload.summary}</p>
+                ) : null}
+                {stringList(step.output_payload?.uncertainties).length > 0 ? (
+                  <p className="mt-2 text-sm leading-6 text-muted">
+                    Uncertainties: {stringList(step.output_payload?.uncertainties).join(" ")}
+                  </p>
+                ) : null}
+                {stringList(step.output_payload?.limitations).length > 0 ? (
+                  <p className="mt-2 text-sm leading-6 text-muted">
+                    Limitations: {stringList(step.output_payload?.limitations).join(" ")}
+                  </p>
+                ) : null}
+                {stringList(step.output_payload?.counterarguments).length > 0 ? (
+                  <p className="mt-2 text-sm leading-6 text-muted">
+                    Counterarguments: {stringList(step.output_payload?.counterarguments).join(" ")}
+                  </p>
+                ) : null}
+              </li>
+            ))}
+          </ol>
+        ) : null}
+      </section>
 
       <section className="max-w-3xl">
         <h2 className="text-lg font-medium tracking-tight text-foreground">Event timeline</h2>

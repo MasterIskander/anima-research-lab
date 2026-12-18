@@ -178,7 +178,7 @@ The transition service checks the current row with `SELECT FOR UPDATE`, validate
 
 `started_at` is the caller-supplied time of the transition into `running`. `completed_at` is the caller-supplied time of the transition into a terminal state. Missing times are not filled in by the clock.
 
-Migration `0007_research_runs` creates the table empty. A run does not yet record which agent took part. That participation belongs to a later runtime stage.
+Migration `0007_research_runs` creates the table empty. A later runtime records each agent's participation as a separate step. It does not add a second state machine.
 
 Read routes:
 
@@ -242,7 +242,34 @@ There is no public route that creates or edits a profile. The read routes are:
 
 Migration `0009_agent_model_profiles` creates the table empty. The Observatory shows that empty state and says a profile is not a running research agent. When two profiles name the same provider and model, the page says that sharing a model does not make their roles independent judges.
 
-## 12. Security boundaries
+## 12. Research runtime
+
+The runtime is an internal application service. It executes a run only from `PLAN_APPROVED`, and only from `approved_plan`. There is no public route that starts, retries, or approves a run.
+
+The approved plan is schema version 1. It names an objective, a scope, constraints, and ordered steps. Each step names one agent, one role version, and one model-profile version. The runtime checks that the agent is active, the role assignment is active, and the profile version belongs to that agent and is active. For this stage the provider key must be `mock`. An invalid plan does not start the cycle.
+
+The cycle uses the existing transitions: `PLAN_APPROVED` to `RUNNING`, then `CRITIQUE`, `SYNTHESIS`, and `REVIEW_REQUIRED`. Explorer and analyst run while the status is `RUNNING`. The critic then sees their stored results. The synthesizer sees the critic as well. After synthesis, the runtime writes `result_summary` and stops. A human review, through the existing completion rule, is still required before `COMPLETED`. The runtime does not create hypotheses, claims, or evidence.
+
+Each call is a row in `research_run_steps`. The row stores the role version, the profile version, the task input, the structured output, and the provider metadata. Provider calls are not wrapped in one long database transaction. Creating or finishing a step, and its ledger event, commit together. A failed step stays recorded, earlier successful steps stay recorded, and the run moves to `FAILED`. There are no automatic retries.
+
+The structured result is schema version 1: summary, findings, uncertainties, limitations, counterarguments, recommendations, an empty `source_references` list, and `simulation: true`. Critic counterarguments are copied verbatim into `result_summary`, so a disagreement is not replaced by a smoother synthesis. Mock output is marked `provider_type: mock`, `deterministic: true`, and `execution_mode: simulation`. That record does not make a future live model call reproducible.
+
+Ledger events for the cycle are `research.run.execution_started`, `research.run.step_created`, `research.run.step_started`, `research.run.step_completed`, `research.run.step_failed`, `research.run.execution_completed`, and `research.run.execution_failed`, plus the existing status-transition events. Event payloads identify the run, step, profile, and provider. They do not copy the step bodies.
+
+Two executions of one run cannot both pass `PLAN_APPROVED`: the runtime locks the run row, and `(run_id, sequence)` is unique. A second call finds the run is no longer awaiting execution and does not call the provider again.
+
+An unexpected exception after `RUNNING` has been committed is not limited to provider errors. The runtime then tries to commit `FAILED` together with `research.run.execution_failed`. Open steps are marked `failed` in that same transaction. Their stored output is not filled in. If that transaction does not commit, the call raises and does not claim that the run failed. The original error remains attached to the recovery error.
+
+A lost process cannot write that event at the moment the process disappears, and neither can a call made while the database is unavailable. Foundation runs one backend process. When that process starts, and only then, it recovers runs still in `RUNNING`, `CRITIQUE`, or `SYNTHESIS`. Each such run is committed to `FAILED` with reason `execution_interrupted` and one `research.run.execution_failed` event. Completed steps and the approved plan stay as they were. A second start does not write the event again. `REVIEW_REQUIRED`, `FAILED`, and `COMPLETED` are left alone. The process does not start if this recovery cannot commit. A second backend process must not be run: it would treat a live execution as interrupted. Several instances need a lease that this stage does not add. There is no automatic retry of a provider call.
+
+Read routes:
+
+- `GET /api/v1/runs/{run_id}/steps`
+- `GET /api/v1/steps/{step_id}`
+
+Migration `0010_research_run_steps` creates the table empty. The run page shows the saved steps and, when the provider is mock, states that the cycle is a simulation without external scientific sources.
+
+## 13. Security boundaries
 
 All user input, retrieved documents, external sources, and model outputs are untrusted.
 
@@ -250,7 +277,7 @@ Foundation must not execute arbitrary model-generated code or shell commands.
 
 Public-safe events must be filtered before delivery. Private prompts, credentials, personal data, and hidden reasoning are never public observatory content.
 
-## 13. Deployment
+## 14. Deployment
 
 Development is local-first and environment-driven.
 

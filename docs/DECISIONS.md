@@ -115,3 +115,17 @@ One profile key has one active version. One agent has one active default profile
 Provider adapters sit behind one registry. Domain code does not call a vendor SDK. The first adapter is MockProvider, a deterministic simulator. It is not a language model, and calling it does not create scientific records. When it returns structured output, that value satisfies the supported JSON Schema subset and has been checked against the schema. Unsupported schema keywords are rejected. Real adapters are not registered in this stage. Secrets for any later adapter stay in server configuration, not in PostgreSQL.
 
 Using one model for two roles does not make their results independent. The profile shows the provider and model so that sharing is visible. A model name alone does not guarantee that a future live call can be repeated.
+
+## ADR-014 — Controlled research runtime
+
+**Status:** Accepted.
+
+A research run is executed by an internal runtime, not by a public route. The runtime starts only from an approved plan and the existing state machine. It does not invent a second workflow.
+
+Explorer and analyst run first. The critic receives their stored results. The synthesizer receives the critic as well. Critic counterarguments are copied into the run summary, so synthesis does not erase a disagreement. The automatic cycle stops at review required. A human reviewer still has to record approved, rejected, or inconclusive.
+
+Each step stores the agent, the role version, and the model-profile version that were current at the start. Later edits to a profile do not change that row. Mock results are marked as simulation and do not become hypotheses, claims, or evidence. The ledger records the execution metadata. The step row holds the task and the structured result.
+
+A run row lock and the unique step sequence prevent two executions from both proceeding. A failed step remains, earlier successful steps remain, and the run moves to failed. There is no automatic retry.
+
+Foundation assumes one backend process. On startup that process marks runs left in `running`, `critique`, or `synthesis` as `failed`, with one `research.run.execution_failed` event and reason `execution_interrupted`. It does not invent step output and does not rewrite the approved plan. If the failure record cannot be committed, the call reports that the failure was not recorded. A crash or a database outage cannot write the event at that instant; the next successful start writes it. More than one backend process is outside this decision and would require a lease before startup recovery is safe.

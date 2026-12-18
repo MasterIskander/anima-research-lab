@@ -36,6 +36,7 @@ import {
 import { parseAgentList, parseRoleList, type ResearchAgent, type ResearchRole } from "@/lib/agents";
 import { parseModelProfileList, type ModelProfile } from "@/lib/profiles";
 import { parseRunList, type ResearchRun } from "@/lib/runs";
+import { parseRunStepList, type RunStep } from "@/lib/steps";
 import type { LaboratoryStatus } from "@/lib/types";
 
 // Compose service DNS. Set ANIMA_INTERNAL_API_URL when the API is not named `backend`.
@@ -413,6 +414,15 @@ export const getQuestionRuns = cache(
     return parseRunList(upstream.body);
   },
 );
+
+export const getRunSteps = cache(async (runId: string): Promise<RegistryResult<RunStep>> => {
+  await connection();
+  const upstream = await fetchUpstream(`/api/v1/runs/${runId}/steps`, MAX_REGISTRY_CHARS);
+  if (!upstream?.ok) {
+    return { ok: false };
+  }
+  return parseRunStepList(upstream.body);
+});
 
 export const getRunEvents = cache(
   async (runId: string): Promise<RegistryResult<ResearchEvent>> => {

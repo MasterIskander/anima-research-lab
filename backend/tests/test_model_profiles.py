@@ -47,6 +47,7 @@ WHEN = datetime(2026, 8, 3, 9, 0, tzinfo=UTC)
 @pytest.fixture(autouse=True)
 def isolated_profiles(session: Session) -> Iterator[None]:
     session.rollback()
+    session.execute(text("DELETE FROM research_run_steps"))
     session.execute(text("DELETE FROM agent_model_profiles"))
     session.execute(text("DELETE FROM agent_role_assignments"))
     session.execute(text("DELETE FROM agents"))

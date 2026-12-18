@@ -561,6 +561,7 @@ class ResearchRun(Base):
     execution_metadata: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
 
     question: Mapped[ResearchQuestion] = relationship(back_populates="runs")
+    steps: Mapped[list["ResearchRunStep"]] = relationship(back_populates="run")
 
 
 class Agent(Base):
@@ -796,3 +797,98 @@ class AgentModelProfile(Base):
     )
 
     agent: Mapped[Agent] = relationship(back_populates="model_profiles")
+
+
+class ResearchRunStep(Base):
+    __tablename__ = "research_run_steps"
+    __table_args__ = (
+        UniqueConstraint("run_id", "sequence", name="uq_research_run_steps_run_sequence"),
+        CheckConstraint("sequence > 0", name="ck_research_run_steps_sequence_positive"),
+        CheckConstraint("role_version > 0", name="ck_research_run_steps_role_version_positive"),
+        CheckConstraint(
+            "model_profile_version > 0",
+            name="ck_research_run_steps_profile_version_positive",
+        ),
+        CheckConstraint(
+            "phase IN ('exploration', 'analysis', 'critique', 'synthesis')",
+            name="ck_research_run_steps_phase",
+        ),
+        CheckConstraint(
+            "status IN ('pending', 'running', 'succeeded', 'failed')",
+            name="ck_research_run_steps_status",
+        ),
+        CheckConstraint(
+            "jsonb_typeof(input_payload) = 'object'",
+            name="ck_research_run_steps_input_object",
+        ),
+        CheckConstraint(
+            "output_payload IS NULL OR jsonb_typeof(output_payload) = 'object'",
+            name="ck_research_run_steps_output_object",
+        ),
+        CheckConstraint(
+            "jsonb_typeof(execution_metadata) = 'object'",
+            name="ck_research_run_steps_metadata_object",
+        ),
+        CheckConstraint(
+            "error_code IS NULL OR length(error_code) > 0",
+            name="ck_research_run_steps_error_code_not_empty",
+        ),
+        CheckConstraint(
+            "output_schema_version IS NULL OR output_schema_version > 0",
+            name="ck_research_run_steps_output_schema_positive",
+        ),
+        Index("ix_research_run_steps_run_id", "run_id"),
+        Index("ix_research_run_steps_agent_id", "agent_id"),
+        Index("ix_research_run_steps_status", "status"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    run_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("research_runs.id", name="fk_research_run_steps_run_id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    sequence: Mapped[int] = mapped_column(Integer, nullable=False)
+    phase: Mapped[str] = mapped_column(String(40), nullable=False)
+    role_key: Mapped[str] = mapped_column(String(80), nullable=False)
+    agent_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("agents.id", name="fk_research_run_steps_agent_id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    role_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("agent_roles.id", name="fk_research_run_steps_role_id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    role_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    model_profile_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey(
+            "agent_model_profiles.id",
+            name="fk_research_run_steps_model_profile_id",
+            ondelete="RESTRICT",
+        ),
+        nullable=False,
+    )
+    model_profile_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    provider_key: Mapped[str] = mapped_column(String(80), nullable=False)
+    model_key: Mapped[str] = mapped_column(String(120), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    input_payload: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    output_payload: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    output_schema_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    execution_metadata: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    error_code: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    run: Mapped[ResearchRun] = relationship(back_populates="steps")
+    agent: Mapped[Agent] = relationship()
+    role: Mapped[AgentRole] = relationship()
+    model_profile: Mapped[AgentModelProfile] = relationship()

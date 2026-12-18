@@ -131,8 +131,8 @@ The Observatory reads those APIs. Server-Sent Events are not implemented. The re
 | FND-010 | Research runs and workflow engine | Done |
 | FND-011 | Agent registry and roles | Done |
 | FND-012 | Provider abstraction and MockProvider | Done |
-| FND-013 | Research runtime and task orchestration | Next |
-| FND-014 | Multi-agent research demonstration | Planned |
+| FND-013 | Research runtime and task orchestration | Done |
+| FND-014 | Multi-agent research demonstration | Next |
 | FND-015 | Observatory live updates | Planned |
 | FND-016 | Reports and reproducibility | Planned |
 | FND-017 | End-to-end verification | Planned |
@@ -174,11 +174,11 @@ The provider contract accepts a normalized request and returns a validated resul
 
 ### FND-013 — Research Runtime and Task Orchestration
 
-Next. Bounded tasks inside a research run: explicit task contracts, retry, runtime, and cancellation limits. The run state machine from FND-010 remains the authority for run status. This stage does not add a second, hidden workflow. A task may name a model profile version. FND-012 does not execute a research run.
+Done. An internal runtime executes an approved plan through MockProvider: explorer, analyst, critic, then synthesizer. It uses the existing run transitions and stops at review required. A human reviewer still completes the run. Steps store the role version and model-profile version that were used. Critic counterarguments are copied into the run summary. Simulated results do not become hypotheses, claims, or evidence, and they do not cite external sources. There is no public execute route and no automatic retry. One backend process, on startup, records runs left in running, critique, or synthesis as failed once the database accepts the write. It does not claim that record was written at the moment of a crash or database outage.
 
-### FND-014 — Multi-Agent Research Demonstration
+### FND-014 — Multi-agent research demonstration
 
-One deterministic run using registered agents, versioned roles, and MockProvider. The run must be inspectable from persisted records. A convincing interface is not a substitute for that record. This stage waits until FND-011, FND-012, and FND-013 are accepted.
+Next. One deterministic run using registered agents, versioned roles, and MockProvider. The run must be inspectable from persisted records. A convincing interface is not a substitute for that record. The runtime from FND-013 is the mechanism. This stage still must not treat a simulated result as a scientific finding.
 
 ### FND-015 — Observatory Live Updates
 

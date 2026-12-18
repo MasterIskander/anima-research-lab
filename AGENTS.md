@@ -29,6 +29,7 @@ If documents conflict, stop and report the conflict.
 - Never commit `.env`, credentials, private datasets, or personal data.
 - Tests must work with MockProvider and must not require paid model APIs.
 - MockProvider is a deterministic simulator, not a language model. Domain code must not call a vendor SDK. Do not store provider secrets in the database, the event ledger, or Observatory payloads.
+- The research runtime is an internal service. It must not create hypotheses, claims, or evidence, and it must not expose a public execute route before authorization exists. A failed transition is claimed only after its event commits. Startup recovery of interrupted runs is valid for one backend process.
 - Prefer the smallest complete implementation over speculative abstractions.
 
 ## Multi-agent collaboration

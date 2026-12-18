@@ -29,6 +29,7 @@ BACKEND_ROOT = Path(__file__).resolve().parents[1]
 @pytest.fixture(autouse=True)
 def isolated_runs(session: Session) -> Iterator[None]:
     session.rollback()
+    session.execute(text("DELETE FROM research_run_steps"))
     session.execute(text("DELETE FROM research_runs"))
     session.execute(text("TRUNCATE TABLE research_events"))
     session.commit()

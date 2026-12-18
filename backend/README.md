@@ -106,6 +106,22 @@ Structured output accepts `type`, `properties`, `required`, `enum`, `const`, `mi
 
 Migration `0009_agent_model_profiles` creates the table empty. There is no public write route.
 
+## Research runtime
+
+`execute_run` is an internal service. It runs only when a research run is `plan_approved` and `approved_plan` is schema version 1. The plan names the objective, scope, constraints, and ordered steps for explorer, analyst, critic, and synthesizer. Each step names an active agent, an active role assignment, and an active mock model profile. The service does not change the approved plan.
+
+The service uses `transition_run` for `running`, `critique`, `synthesis`, `review_required`, and `failed`. Explorer and analyst run during `running`. The critic's input includes their stored results. The synthesizer's input includes the critic. `result_summary.counterarguments` is copied from the critic step. The cycle stops at `review_required`. Completion still requires a human reviewer and one of `approved`, `rejected`, or `inconclusive`.
+
+`research_run_steps` stores one row per call. Provider calls sit outside the database transaction. The step change and its event commit together. A provider or validation failure marks that step `failed`, leaves earlier `succeeded` steps in place, and moves the run to `failed`. There is no retry. A second `execute_run` on the same run does not call the provider again.
+
+An unexpected exception after `running` is committed tries the same `failed` transition and `research.run.execution_failed` event in one transaction. If that transaction rolls back, the caller gets an error and the run is not described as failed. The original exception stays attached to that error.
+
+This deployment runs one backend process. At startup it recovers runs left in `running`, `critique`, or `synthesis` by the previous process: each becomes `failed` with reason `execution_interrupted`, one failure event, and no new step output. `review_required` is not recovered. Repeating startup does not add another event. The process refuses to serve if recovery cannot commit. A second backend replica would fail a run that is still executing; that deployment needs a lease, which is not part of this stage.
+
+Structured results use schema version 1 and include `simulation: true` and an empty `source_references` array. They are not hypotheses, claims, or evidence. Event payloads identify the run, step, profile, and provider. They do not copy the step body or the system instruction.
+
+Migration `0010_research_run_steps` creates the table empty. Read routes are `GET /api/v1/runs/{run_id}/steps` and `GET /api/v1/steps/{step_id}`. There is no public execute route.
+
 ## Registry API
 
 | Method | Path | Purpose |
@@ -135,6 +151,8 @@ Migration `0009_agent_model_profiles` creates the table empty. There is no publi
 | GET | `/api/v1/runs/{run_id}` | Read one research run |
 | GET | `/api/v1/questions/{question_id}/runs` | List runs for a question |
 | GET | `/api/v1/runs/{run_id}/events` | List events for a run |
+| GET | `/api/v1/runs/{run_id}/steps` | List execution steps for a run |
+| GET | `/api/v1/steps/{step_id}` | Read one execution step |
 | GET | `/api/v1/agents` | List research agents |
 | GET | `/api/v1/agents/{agent_id}` | Read one research agent |
 | GET | `/api/v1/agents/{agent_id}/roles` | Read one agent with role assignments |
