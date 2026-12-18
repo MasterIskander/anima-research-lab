@@ -10,6 +10,7 @@ import {
   Layers,
   Route,
   ScrollText,
+  Orbit,
   Telescope,
   Users,
 } from "lucide-react";
@@ -40,6 +41,7 @@ export type NavItem = {
 
 export const navigation: NavItem[] = [
   { href: "/", label: "Overview", icon: Telescope },
+  { href: "/demonstration", label: "Demonstration", icon: Orbit },
   ...registers.map((register) => ({
     href: `/${register.slug}`,
     label: register.label,

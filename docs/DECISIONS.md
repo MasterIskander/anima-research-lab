@@ -129,3 +129,15 @@ Each step stores the agent, the role version, and the model-profile version that
 A run row lock and the unique step sequence prevent two executions from both proceeding. A failed step remains, earlier successful steps remain, and the run moves to failed. There is no automatic retry.
 
 Foundation assumes one backend process. On startup that process marks runs left in `running`, `critique`, or `synthesis` as `failed`, with one `research.run.execution_failed` event and reason `execution_interrupted`. It does not invent step output and does not rewrite the approved plan. If the failure record cannot be committed, the call reports that the failure was not recorded. A crash or a database outage cannot write the event at that instant; the next successful start writes it. More than one backend process is outside this decision and would require a lease before startup recovery is safe.
+
+## ADR-015 — First auditable demonstration
+
+**Status:** Accepted.
+
+The first PROJECT SENTIENCE demonstration is a versioned scenario run through the existing registry, model profiles, run service, and runtime. It is not a separate simulator and not a public mutation API.
+
+Preparation, human approval, execution, and human review are separate commands. Preparation may register the four laboratory agents and propose a plan. It must not approve the plan or complete the run. Approval and review name a person. The same review decision can be repeated without a second completion event. A different decision cannot overwrite a completed review.
+
+MockProvider may return a fixture when the step input names this scenario id and version. That fixture is deterministic, role-specific, marked as simulation, and without sources. Sharing one provider and one scenario version is not statistical independence. The cycle does not create hypotheses, claims, or evidence, and the backend does not start it on its own. One backend process remains a condition of the runtime, not an optional deployment note.
+
+The demonstration shows the research mechanism: two positions, critique, a synthesis that keeps the disagreement, and a human decision. It does not show agents independently obtaining new scientific knowledge. A later experiment with models that were not given these fixtures is a different check.

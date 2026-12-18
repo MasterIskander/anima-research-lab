@@ -120,7 +120,7 @@ Research events can name any of those objects without a foreign key from `subjec
 
 Seeded records are the PROJECT SENTIENCE programme, one project, one question, and five role definitions. Hypotheses, claims, evidence, events, runs, agents, and model profiles start empty. Tests use the isolated database `anima_test` and do not call a paid model API.
 
-The Observatory reads those APIs. Server-Sent Events are not implemented. The research runtime, live updates, and reports are not implemented.
+The Observatory reads those APIs. The research runtime and the first PROJECT SENTIENCE demonstration are implemented. Server-Sent Events and reports are not.
 
 ## Remaining stages
 
@@ -132,8 +132,8 @@ The Observatory reads those APIs. Server-Sent Events are not implemented. The re
 | FND-011 | Agent registry and roles | Done |
 | FND-012 | Provider abstraction and MockProvider | Done |
 | FND-013 | Research runtime and task orchestration | Done |
-| FND-014 | Multi-agent research demonstration | Next |
-| FND-015 | Observatory live updates | Planned |
+| FND-014 | Multi-agent research demonstration | Done |
+| FND-015 | Observatory live updates | Next |
 | FND-016 | Reports and reproducibility | Planned |
 | FND-017 | End-to-end verification | Planned |
 
@@ -178,7 +178,7 @@ Done. An internal runtime executes an approved plan through MockProvider: explor
 
 ### FND-014 — Multi-agent research demonstration
 
-Next. One deterministic run using registered agents, versioned roles, and MockProvider. The run must be inspectable from persisted records. A convincing interface is not a substitute for that record. The runtime from FND-013 is the mechanism. This stage still must not treat a simulated result as a scientific finding.
+Done. One PROJECT SENTIENCE cycle uses the registered question, four registered agents, mock profiles, and the FND-013 runtime. Versioned fixtures give the roles different simulated results and keep the critic's objection in the summary. The Observatory reads that stored cycle at `/demonstration`. Preparation, approval, execution, and review are separate commands. Nothing in the cycle is a measurement or a finding, and the backend does not start it automatically. The cycle shows the research mechanism. It does not show agents discovering new scientific knowledge, because the replies are fixed fixtures.
 
 ### FND-015 — Observatory Live Updates
 

@@ -122,6 +122,21 @@ Structured results use schema version 1 and include `simulation: true` and an em
 
 Migration `0010_research_run_steps` creates the table empty. Read routes are `GET /api/v1/runs/{run_id}/steps` and `GET /api/v1/steps/{step_id}`. There is no public execute route.
 
+## PROJECT SENTIENCE demonstration
+
+`python -m app.demo` drives one simulated cycle through the services above. It does not add a public write route, and the API process does not call it on startup.
+
+```bash
+python -m app.demo prepare --actor-id ada
+python -m app.demo approve --actor-id ada
+python -m app.demo execute
+python -m app.demo review --actor-id ada --decision inconclusive
+```
+
+`prepare` is idempotent. It registers four agents on the existing explorer, analyst, critic, and synthesizer role versions, gives each an active mock profile, and proposes one plan tied to a stable scenario id. `approve` copies that stored plan into `approved_plan` for the named person. `execute` calls `execute_run` only from `plan_approved`. `review` accepts `approved`, `rejected`, or `inconclusive` only from `review_required`.
+
+MockProvider returns the version 1 fixture only when the step input names this scenario. The fixture marks `simulation: true`, leaves `source_references` empty, and gives each role a different result. The synthesizer keeps the critic's counterargument verbatim. No hypotheses, claims, or evidence are created. `GET /api/v1/demonstration` reads the registered question and any run already stored for that scenario.
+
 ## Registry API
 
 | Method | Path | Purpose |
@@ -153,6 +168,7 @@ Migration `0010_research_run_steps` creates the table empty. Read routes are `GE
 | GET | `/api/v1/runs/{run_id}/events` | List events for a run |
 | GET | `/api/v1/runs/{run_id}/steps` | List execution steps for a run |
 | GET | `/api/v1/steps/{step_id}` | Read one execution step |
+| GET | `/api/v1/demonstration` | Read the PROJECT SENTIENCE demonstration |
 | GET | `/api/v1/agents` | List research agents |
 | GET | `/api/v1/agents/{agent_id}` | Read one research agent |
 | GET | `/api/v1/agents/{agent_id}/roles` | Read one agent with role assignments |

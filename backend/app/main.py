@@ -7,6 +7,7 @@ from app.infrastructure.database import SessionLocal
 
 from app.api.routes.agents import router as agents_router
 from app.api.routes.claims import claims_router, evidence_router
+from app.api.routes.demonstration import router as demonstration_router
 from app.api.routes.events import router as events_router
 from app.api.routes.health import router as health_router
 from app.api.routes.model_profiles import router as model_profiles_router
@@ -52,6 +53,7 @@ app.include_router(hypotheses_router)
 app.include_router(claims_router)
 app.include_router(evidence_router)
 app.include_router(events_router)
+app.include_router(demonstration_router)
 app.include_router(runs_router)
 app.include_router(steps_router)
 app.include_router(agents_router)

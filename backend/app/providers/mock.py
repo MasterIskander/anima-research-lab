@@ -12,7 +12,8 @@ from app.providers.contract import (
     ProviderRequest,
     ProviderResponse,
 )
-from app.providers.schema import build_structured_object
+from app.demonstration.scenario import demonstration_result
+from app.providers.schema import build_structured_object, matches_schema
 from app.providers.errors import (
     InvalidProviderResponse,
     ProviderConfigurationError,
@@ -56,15 +57,40 @@ class MockProvider:
         if unsupported:
             raise UnsupportedCapability("The provider does not support the requested capability")
         digest = _digest(request, metadata)
+        scenario = _scenario_result(request)
         structured = None
-        if request.structured_output_schema is not None:
+        if request.structured_output_schema is not None and scenario is not None:
+            structured, scenario_id, scenario_version = scenario
+            output = json.dumps(structured, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        elif request.structured_output_schema is not None:
             structured = _structured_output(request.structured_output_schema, digest)
             output = json.dumps(structured, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+            scenario_id = None
+            scenario_version = None
         else:
             output = (
                 f"ANIMA mock simulation {MOCK_PROVIDER_VERSION}:{digest}. "
                 "This is not a language-model result and it records no research."
             )
+            scenario_id = None
+            scenario_version = None
+        execution_metadata = {
+            "provider_type": "mock",
+            "deterministic": True,
+            "mock_provider_version": MOCK_PROVIDER_VERSION,
+            "execution_mode": "simulation",
+            "provider_key": request.provider_key,
+            "model_key": request.model_key,
+            "model_profile_id": str(request.model_profile_id),
+            "model_profile_version": request.model_profile_version,
+            "capabilities": sorted(self.capabilities),
+            "simulation_notice": (
+                "MockProvider is a simulator. It is not a language model and it does not perform research."
+            ),
+        }
+        if scenario_id is not None:
+            execution_metadata["scenario_id"] = scenario_id
+            execution_metadata["scenario_version"] = scenario_version
         return ProviderResponse(
             request_id=request.request_id,
             provider_key=request.provider_key,
@@ -76,21 +102,20 @@ class MockProvider:
                 "input_characters": len(request.system_instruction) + len(request.user_input),
                 "output_characters": len(output),
             },
-            execution_metadata={
-                "provider_type": "mock",
-                "deterministic": True,
-                "mock_provider_version": MOCK_PROVIDER_VERSION,
-                "execution_mode": "simulation",
-                "provider_key": request.provider_key,
-                "model_key": request.model_key,
-                "model_profile_id": str(request.model_profile_id),
-                "model_profile_version": request.model_profile_version,
-                "capabilities": sorted(self.capabilities),
-                "simulation_notice": (
-                    "MockProvider is a simulator. It is not a language model and it does not perform research."
-                ),
-            },
+            execution_metadata=execution_metadata,
         )
+
+
+def _scenario_result(request: ProviderRequest) -> tuple[dict, str, int] | None:
+    if request.structured_output_schema is None:
+        return None
+    found = demonstration_result(request.role_key, request.user_input)
+    if found is None:
+        return None
+    structured, scenario_id, scenario_version = found
+    if not matches_schema(structured, request.structured_output_schema):
+        raise InvalidProviderResponse("The demonstration scenario does not match the result schema")
+    return structured, scenario_id, scenario_version
 
 
 def _require_request(request: ProviderRequest) -> None:

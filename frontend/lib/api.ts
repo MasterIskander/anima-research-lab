@@ -37,6 +37,7 @@ import { parseAgentList, parseRoleList, type ResearchAgent, type ResearchRole } 
 import { parseModelProfileList, type ModelProfile } from "@/lib/profiles";
 import { parseRunList, type ResearchRun } from "@/lib/runs";
 import { parseRunStepList, type RunStep } from "@/lib/steps";
+import { parseDemonstration, type DemonstrationRecord } from "@/lib/demonstration";
 import type { LaboratoryStatus } from "@/lib/types";
 
 // Compose service DNS. Set ANIMA_INTERNAL_API_URL when the API is not named `backend`.
@@ -415,6 +416,22 @@ export const getQuestionRuns = cache(
   },
 );
 
+export const getDemonstration = cache(async (): Promise<RecordResult<DemonstrationRecord>> => {
+  await connection();
+  const upstream = await fetchUpstream("/api/v1/demonstration", MAX_REGISTRY_CHARS);
+  if (!upstream) {
+    return { ok: false, status: null };
+  }
+  if (!upstream.ok) {
+    return { ok: false, status: upstream.status };
+  }
+  const record = parseDemonstration(upstream.body);
+  if (!record) {
+    return { ok: false, status: upstream.status };
+  }
+  return { ok: true, record };
+});
+
 export const getRunSteps = cache(async (runId: string): Promise<RegistryResult<RunStep>> => {
   await connection();
   const upstream = await fetchUpstream(`/api/v1/runs/${runId}/steps`, MAX_REGISTRY_CHARS);
@@ -425,9 +442,13 @@ export const getRunSteps = cache(async (runId: string): Promise<RegistryResult<R
 });
 
 export const getRunEvents = cache(
-  async (runId: string): Promise<RegistryResult<ResearchEvent>> => {
+  async (runId: string, limit?: number): Promise<RegistryResult<ResearchEvent>> => {
     await connection();
-    const upstream = await fetchUpstream(`/api/v1/runs/${runId}/events`, MAX_REGISTRY_CHARS);
+    const path =
+      limit === undefined
+        ? `/api/v1/runs/${runId}/events`
+        : `/api/v1/runs/${runId}/events?limit=${limit}`;
+    const upstream = await fetchUpstream(path, MAX_REGISTRY_CHARS);
     if (!upstream?.ok) {
       return { ok: false };
     }

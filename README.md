@@ -54,6 +54,23 @@ The application service is the only way to change a status. It locks the row, ch
 
 No research runs are seeded. The public API does not create, update, or delete runs.
 
+## PROJECT SENTIENCE demonstration
+
+The first demonstration is one simulated cycle on the registered question, "What evidence could justify attributing subjective experience to an artificial system?" The run objective also asks for the limits of that attribution. Two positions are recorded: functional evidence, and epistemic underdetermination. Neither is treated as established.
+
+From `backend`, with the API database available:
+
+```bash
+python -m app.demo prepare --actor-id ada
+python -m app.demo approve --actor-id ada
+python -m app.demo execute
+python -m app.demo review --actor-id ada --decision inconclusive
+```
+
+`prepare` registers SENTIENCE-EXPLORER, SENTIENCE-ANALYST, SENTIENCE-CRITIC, and SENTIENCE-SYNTHESIZER, their current role versions, and a mock profile for each, then proposes the plan. It does not approve it. `approve` and `review` require a person. `execute` calls the existing runtime and will not run without that approval, or run again after the cycle has started. Repeating `prepare` does not create a second set of agents or a second run. The same review decision can be recorded again without a second completion event.
+
+The replies come from MockProvider scenario version 1. They are deterministic and different by role. They are not a study, not external sources, and not evidence for or against machine consciousness. All four roles share that one simulator, so the critique is not a statistically independent check. The cycle demonstrates how ANIMA handles competing positions. It does not show agents producing new scientific knowledge: the replies are fixed before the run. The Observatory shows the stored cycle at `/demonstration`. Starting the backend does not run the demonstration. The runtime still assumes one backend process.
+
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)

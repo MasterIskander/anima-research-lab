@@ -269,7 +269,19 @@ Read routes:
 
 Migration `0010_research_run_steps` creates the table empty. The run page shows the saved steps and, when the provider is mock, states that the cycle is a simulation without external scientific sources.
 
-## 13. Security boundaries
+## 13. First demonstration
+
+The first demonstration is one PROJECT SENTIENCE cycle, not a second runtime. A command-line tool uses the existing registry, profile, run, and runtime services.
+
+`prepare` registers four agents, their role assignments, and mock profiles, then proposes one plan. It does not approve that plan. `approve` records a named person's approval of the stored proposal. `execute` calls `execute_run` and refuses to start unless the plan is approved, or to start again after the run has left that state. `review` records `approved`, `rejected`, or `inconclusive` only from `review_required`. Repeating a completed review with the same decision does not write another event.
+
+The scenario id is the run's `correlation_id`. MockProvider returns a versioned fixture only when the step input names that id and version. Other calls keep the generic simulator. Fixtures differ by role, keep `simulation: true`, leave `source_references` empty, and copy the critic's counterargument into the synthesizer so the run summary preserves it. They are not measurements and do not create hypotheses, claims, or evidence.
+
+The Observatory page `/demonstration` reads `GET /api/v1/demonstration`, the run's steps, and the run's events. The backend does not run the demonstration on startup. One backend process remains the runtime assumption from ADR-014.
+
+This cycle shows how ANIMA records competing positions, critique, synthesis, and a human decision. It does not show autonomous agents discovering new scientific knowledge. The role replies are scenario fixtures fixed before the run. A retry after the runtime has finished does not start a second run. Two different review decisions cannot both be stored. After completion, the stored step outputs and the critic's counterargument stay as they were written. Each step keeps the agent, role version, profile version, provider, and model that produced it.
+
+## 14. Security boundaries
 
 All user input, retrieved documents, external sources, and model outputs are untrusted.
 
@@ -277,7 +289,7 @@ Foundation must not execute arbitrary model-generated code or shell commands.
 
 Public-safe events must be filtered before delivery. Private prompts, credentials, personal data, and hidden reasoning are never public observatory content.
 
-## 14. Deployment
+## 15. Deployment
 
 Development is local-first and environment-driven.
 
