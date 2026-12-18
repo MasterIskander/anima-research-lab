@@ -6,6 +6,8 @@ from sqlalchemy import (
     DateTime,
     Enum,
     ForeignKey,
+    Index,
+    Integer,
     String,
     Text,
     UniqueConstraint,
@@ -16,6 +18,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.domain.events import ActorType
 from app.domain.registry import (
     ClaimEvidenceRelation,
     ClaimStatus,
@@ -392,3 +395,74 @@ class ResearchClaimEvidence(Base):
 
     claim: Mapped[ResearchClaim] = relationship(back_populates="evidence_links")
     evidence: Mapped[ResearchEvidence] = relationship(back_populates="claim_links")
+
+
+class ResearchEvent(Base):
+    __tablename__ = "research_events"
+    __table_args__ = (
+        CheckConstraint(
+            "schema_version > 0",
+            name="ck_research_events_schema_version_positive",
+        ),
+        CheckConstraint("length(event_type) > 0", name="ck_research_events_event_type_not_empty"),
+        CheckConstraint(
+            "length(subject_type) > 0",
+            name="ck_research_events_subject_type_not_empty",
+        ),
+        CheckConstraint(
+            "actor_id IS NULL OR length(actor_id) > 0",
+            name="ck_research_events_actor_id_not_empty",
+        ),
+        CheckConstraint(
+            "jsonb_typeof(payload) = 'object'",
+            name="ck_research_events_payload_object",
+        ),
+        CheckConstraint(
+            "causation_id IS DISTINCT FROM id",
+            name="ck_research_events_causation_not_self",
+        ),
+        Index("ix_research_events_event_type", "event_type"),
+        Index("ix_research_events_occurred_at", "occurred_at"),
+        Index("ix_research_events_recorded_at", "recorded_at"),
+        Index("ix_research_events_actor", "actor_type", "actor_id"),
+        Index("ix_research_events_subject", "subject_type", "subject_id"),
+        Index("ix_research_events_correlation_id", "correlation_id"),
+        Index("ix_research_events_causation_id", "causation_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    event_type: Mapped[str] = mapped_column(String(120), nullable=False)
+    schema_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    recorded_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=text("clock_timestamp()"),
+        nullable=False,
+    )
+    actor_type: Mapped[ActorType] = mapped_column(
+        Enum(
+            ActorType,
+            name="event_actor_type",
+            native_enum=True,
+            values_callable=_enum_values,
+        ),
+        nullable=False,
+    )
+    actor_id: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    subject_type: Mapped[str] = mapped_column(String(80), nullable=False)
+    subject_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    correlation_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    causation_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey(
+            "research_events.id",
+            name="fk_research_events_causation_id",
+            ondelete="RESTRICT",
+        ),
+        nullable=True,
+    )
+    payload: Mapped[dict] = mapped_column(
+        JSONB,
+        nullable=False,
+        server_default=text("'{}'::jsonb"),
+    )

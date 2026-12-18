@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { SectionHeading } from "@/components/dashboard/SectionHeading";
 import { Ruled, RuledCell } from "@/components/ui/Ruled";
+import { eventCountText, eventLoadErrorText } from "@/lib/events";
 import {
   claimCountText,
   evidenceCountText,
@@ -18,10 +19,6 @@ const registers = [
     title: "Registered agents",
     message: "No agents registered yet.",
   },
-  {
-    title: "Recent research events",
-    message: "No research events recorded yet.",
-  },
 ] as const;
 
 export function ActivityOverview({
@@ -29,11 +26,13 @@ export function ActivityOverview({
   hypothesisCount,
   claimCount,
   evidenceCount,
+  eventCount,
 }: {
   questionCount: number | null;
   hypothesisCount: number | null;
   claimCount: number | null;
   evidenceCount: number | null;
+  eventCount: number | null;
 }) {
   const questionMessage =
     questionCount === null
@@ -49,6 +48,7 @@ export function ActivityOverview({
     evidenceCount === null
       ? "The observatory could not load evidence."
       : evidenceCountText(evidenceCount);
+  const eventMessage = eventCount === null ? eventLoadErrorText : eventCountText(eventCount);
 
   return (
     <section aria-labelledby="research-activity">
@@ -100,8 +100,13 @@ export function ActivityOverview({
           ) : null}
         </RuledCell>
         <RuledCell>
-          <h3 className="text-sm font-medium text-foreground">{registers[2].title}</h3>
-          <p className="mt-2 text-sm leading-6 text-muted">{registers[2].message}</p>
+          <h3 className="text-sm font-medium text-foreground">Recent research events</h3>
+          <p className="mt-2 text-sm leading-6 text-muted">{eventMessage}</p>
+          {eventCount !== null ? (
+            <Link href="/events" className="mt-3 inline-block text-sm text-accent">
+              View events
+            </Link>
+          ) : null}
         </RuledCell>
       </Ruled>
     </section>

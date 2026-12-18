@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { EventRegister } from "@/components/dashboard/EventRegister";
 import { PendingSection } from "@/components/dashboard/PendingSection";
 import { ProgrammeRegister } from "@/components/dashboard/ProgrammeRegister";
 import { ProjectRegister } from "@/components/dashboard/ProjectRegister";
@@ -12,6 +13,7 @@ import { registers } from "@/lib/sections";
 
 type SectionParams = {
   params: Promise<{ section: string }>;
+  searchParams: Promise<{ page?: string | string[] }>;
 };
 
 function findRegister(section: string) {
@@ -33,8 +35,9 @@ export async function generateMetadata({ params }: SectionParams): Promise<Metad
   };
 }
 
-export default async function RegisterPage({ params }: SectionParams) {
+export default async function RegisterPage({ params, searchParams }: SectionParams) {
   const { section } = await params;
+  const query = await searchParams;
   const register = findRegister(section);
 
   if (!register) {
@@ -63,6 +66,11 @@ export default async function RegisterPage({ params }: SectionParams) {
 
   if (register.slug === "evidence") {
     return <EvidenceRegister />;
+  }
+
+  if (register.slug === "events") {
+    const page = Array.isArray(query.page) ? query.page[0] : query.page;
+    return <EventRegister pageParam={page} />;
   }
 
   return <PendingSection title={register.label} statement={register.statement} />;

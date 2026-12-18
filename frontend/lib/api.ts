@@ -28,6 +28,11 @@ import {
   type ResearchProject,
   type ResearchQuestion,
 } from "@/lib/registry";
+import {
+  parseEventCount,
+  parseEventList,
+  type ResearchEvent,
+} from "@/lib/events";
 import type { LaboratoryStatus } from "@/lib/types";
 
 // Compose service DNS. Set ANIMA_INTERNAL_API_URL when the API is not named `backend`.
@@ -290,5 +295,66 @@ export const getEvidenceClaims = cache(
       return { ok: false };
     }
     return parseEvidenceClaimList(upstream.body);
+  },
+);
+
+export const getEventCount = cache(async (): Promise<number | null> => {
+  await connection();
+  const upstream = await fetchUpstream("/api/v1/events/count");
+  if (!upstream?.ok) {
+    return null;
+  }
+  return parseEventCount(upstream.body);
+});
+
+export const getEvents = cache(
+  async (limit?: number, offset?: number): Promise<RegistryResult<ResearchEvent>> => {
+    await connection();
+    const params = new URLSearchParams();
+    if (limit !== undefined) {
+      params.set("limit", String(limit));
+    }
+    if (offset !== undefined && offset > 0) {
+      params.set("offset", String(offset));
+    }
+    const query = params.toString();
+    const upstream = await fetchUpstream(
+      query ? `/api/v1/events?${query}` : "/api/v1/events",
+      MAX_REGISTRY_CHARS,
+    );
+    if (!upstream?.ok) {
+      return { ok: false };
+    }
+    return parseEventList(upstream.body);
+  },
+);
+
+export const getEvent = cache(async (eventId: string): Promise<RecordResult<ResearchEvent>> => {
+  await connection();
+  const upstream = await fetchUpstream(`/api/v1/events/${eventId}`, MAX_REGISTRY_CHARS);
+  if (!upstream) {
+    return { ok: false, status: null };
+  }
+  if (!upstream.ok) {
+    return { ok: false, status: upstream.status };
+  }
+  const parsed = parseEventList({ items: [upstream.body] });
+  if (!parsed.ok || !parsed.items[0]) {
+    return { ok: false, status: upstream.status };
+  }
+  return { ok: true, record: parsed.items[0] };
+});
+
+export const getCausedEvents = cache(
+  async (eventId: string): Promise<RegistryResult<ResearchEvent>> => {
+    await connection();
+    const upstream = await fetchUpstream(
+      `/api/v1/events/${eventId}/caused-events?limit=100`,
+      MAX_REGISTRY_CHARS,
+    );
+    if (!upstream?.ok) {
+      return { ok: false };
+    }
+    return parseEventList(upstream.body);
   },
 );

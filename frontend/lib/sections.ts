@@ -47,7 +47,7 @@ export const registers = [
   {
     slug: "events",
     label: "Observatory Events",
-    statement: "No research events recorded yet.",
+    statement: "The event ledger exists, but no events have yet been recorded.",
   },
 ] as const;
 

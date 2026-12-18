@@ -6,6 +6,7 @@ import { ProgrammeCard } from "@/components/dashboard/ProgrammeCard";
 import { StatusOverview } from "@/components/dashboard/StatusOverview";
 import {
   getClaims,
+  getEventCount,
   getEvidenceRecords,
   getHypotheses,
   getLaboratoryStatus,
@@ -19,14 +20,16 @@ export const metadata: Metadata = {
 };
 
 export default async function OverviewPage() {
-  const [status, programmes, questions, hypotheses, claims, evidence] = await Promise.all([
-    getLaboratoryStatus(),
-    getProgrammes(),
-    getQuestions(),
-    getHypotheses(),
-    getClaims(),
-    getEvidenceRecords(),
-  ]);
+  const [status, programmes, questions, hypotheses, claims, evidence, eventCount] =
+    await Promise.all([
+      getLaboratoryStatus(),
+      getProgrammes(),
+      getQuestions(),
+      getHypotheses(),
+      getClaims(),
+      getEvidenceRecords(),
+      getEventCount(),
+    ]);
   const programme = programmes.ok ? featuredProgramme(programmes.items) : null;
 
   return (
@@ -50,6 +53,7 @@ export default async function OverviewPage() {
         hypothesisCount={hypotheses.ok ? hypotheses.items.length : null}
         claimCount={claims.ok ? claims.items.length : null}
         evidenceCount={evidence.ok ? evidence.items.length : null}
+        eventCount={eventCount}
       />
       <Principles />
     </div>

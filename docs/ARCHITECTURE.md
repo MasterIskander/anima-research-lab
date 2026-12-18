@@ -103,6 +103,7 @@ Initial route families:
 - `/api/v1/hypotheses`
 - `/api/v1/claims`
 - `/api/v1/evidence`
+- `/api/v1/events`
 - `/api/v1/runs`
 - `/api/v1/runs/{id}/events`
 - `/api/v1/reports`
@@ -121,7 +122,7 @@ ResearchQuestion → ResearchClaim → ResearchClaimEvidence → ResearchEvidenc
 
 A claim may point at a hypothesis, but it does not have to. The relation is `supports`, `challenges`, or `contextualizes`. One evidence record may support one claim and challenge another. Adding a link does not change claim status. Hypothesis status remains a workflow marker and is not a scientific verdict. Claim status is a recorded assessment, not a score computed from evidence. Provenance stays on the evidence record. Empty provenance means the source facts were not recorded.
 
-SSE is used for one-way run progress. Persisted events remain the source of truth; SSE is a delivery mechanism, not the audit log.
+SSE is used for one-way run progress. Persisted research events remain the source of truth. A notification stream is not the ledger and is not part of the current ledger implementation.
 
 ## 7. Repository layout
 
@@ -147,18 +148,21 @@ specs/
 
 ## 8. Research Event Ledger
 
-Research events are append-only records describing meaningful state changes and outputs.
+The ledger is the append-only domain record of research activity. It is not an application log, a chat transcript, or a notification stream.
 
-Each event should identify:
+`research_events` stores a stable UUID, an event type, a payload schema version, `occurred_at`, `recorded_at`, an actor, a polymorphic subject, optional correlation and causation identifiers, and a JSON object payload. `occurred_at` is the claimed time of the event and is supplied by the recorder. `recorded_at` is the time PostgreSQL stores the row. ANIMA does not invent either timestamp, and it does not invent an actor.
 
-- event ID and timestamp;
-- research run and optional task;
-- actor or agent role;
-- event type;
-- schema version;
-- sanitized structured payload.
+Event types are strings in the form `domain.entity.action`, for example `research.claim.registered`. They are not a PostgreSQL enum, so a new type does not need a migration. Actor category is controlled: `human`, `agent`, `system`, or `external`.
 
-The ledger must preserve provenance without storing hidden chain-of-thought, secrets, or unnecessary personal data.
+The subject is polymorphic. `subject_type` names the kind of research object, and `subject_id` may name its UUID. There is no foreign key from `subject_id` to programmes, projects, questions, hypotheses, claims, evidence, or future runs. That keeps one ledger able to refer to all of them. `causation_id` does reference another event, and deletion of the cause is restricted. The check `causation_id IS DISTINCT FROM id` rejects an event that names itself as its cause. A null cause remains valid.
+
+Application code can append a validated event. It exposes no update and no delete. PostgreSQL triggers reject `UPDATE` and `DELETE` at runtime. A migration downgrade may drop the table; that rollback is not a runtime edit. The public API is read-only: `GET /api/v1/events/count`, `GET /api/v1/events`, `GET /api/v1/events/{event_id}`, and `GET /api/v1/events/{event_id}/caused-events`. The count route returns `{"count": N}` from SQL `COUNT(*)` and accepts the same filters as the list, without `limit` or `offset`. Lists accept bounded `limit` and `offset` and are ordered by `recorded_at` descending, then `id` ascending. `since` and `until` filter `occurred_at` inclusively. The Observatory total comes from the count route. The length of a page is not a total.
+
+The payload is a JSON object. It may carry operation metadata, identifiers, a short description, references, assumptions, a sanitized result, or reproducibility data. It must not carry hidden chain-of-thought, private system prompts, credentials, raw private user data, or unrestricted execution instructions. Key names are normalized by lowercasing them and removing characters that are not letters or digits. A key is rejected when that normalized name contains a forbidden token such as `apikey`, `password`, `secret`, `credential`, `systemprompt`, `chainofthought`, or `internalreasoning`. The same rule redacts keys before the Observatory displays a payload. The check walks nested objects and arrays. It does not read string values. This is key-name filtering, not content inspection or a data-loss-prevention system. An empty object means no extra structured information was available. The service does not replace it with a guess.
+
+Migration `0005_research_event_ledger` does not backfill events for records that already exist. An empty ledger is the correct state after installation.
+
+Future Server-Sent Events may announce that a new event was recorded. Those notifications are not the audit record. Research runs, agents, and provider calls are not recorded automatically by this ledger.
 
 ## 9. Security boundaries
 

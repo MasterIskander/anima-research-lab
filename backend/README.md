@@ -56,6 +56,22 @@ A hypothesis is a proposition under consideration. It is not evidence, and it is
 
 The initial PROJECT SENTIENCE question is registered without hypotheses. An empty hypothesis list is a valid laboratory state.
 
+## Research event ledger
+
+`research_events` is append-only. The application service `record_event` validates and inserts one event. It has no update or delete operation. PostgreSQL triggers reject `UPDATE` and `DELETE` and raise `The research event ledger is append-only`. Inserts remain allowed. Downgrading the migration can drop the table; that is schema rollback, not a way to edit history.
+
+There is no public write route. The read routes are listed below.
+
+An event type is a string of the form `domain.entity.action`, such as `research.evidence.registered`. Adding a type does not require a new enum migration. `schema_version` is a positive integer for the payload shape.
+
+`occurred_at` is the claimed time and must be supplied with a timezone. The service does not replace a missing time with the clock. `recorded_at` is set by PostgreSQL with `clock_timestamp()` when the row is stored.
+
+`actor_type` is `human`, `agent`, `system`, or `external`. `actor_id` is optional. The actor is not the same field as the subject. `subject_type` plus optional `subject_id` name the affected research object. `subject_id` has no foreign key, so the same ledger can point at a programme, project, question, hypothesis, claim, evidence record, or a future run. `causation_id` does reference another event, and that event cannot be removed through the ledger. `ck_research_events_causation_not_self` requires `causation_id IS DISTINCT FROM id`, so a direct insert cannot name an event as its own cause. A null cause remains valid. `correlation_id` groups events in one logical operation and does not have to be an event id.
+
+`payload` is a JSON object. `{}` is valid and means no extra structured information was recorded. Key names are normalized to lowercase letters and digits. A key is rejected when the normalized name contains a forbidden token, including `apikey`, `password`, `secret`, `credential`, `systemprompt`, `chainofthought`, and `internalreasoning`. The check walks nested objects and arrays. It does not scan the text of string values. The same rule redacts keys in the Observatory. This is key-name filtering, not a general content inspection. The service does not invent missing payload fields.
+
+Migration `0005_research_event_ledger` creates the empty ledger and does not copy existing programmes, projects, questions, hypotheses, claims, or evidence into it. Migration `0006_event_causation_not_self` adds the self-causation check. It is a follow-up because `0005` was already applied on the local development database. After both revisions the ledger stays empty until some later operation records an event. This version does not record registry changes automatically.
+
 ## Registry API
 
 | Method | Path | Purpose |
@@ -77,6 +93,10 @@ The initial PROJECT SENTIENCE question is registered without hypotheses. An empt
 | GET | `/api/v1/evidence` | List evidence |
 | GET | `/api/v1/evidence/{evidence_id}` | Read one evidence record |
 | GET | `/api/v1/evidence/{evidence_id}/claims` | List claims linked to evidence |
+| GET | `/api/v1/events/count` | Count research events |
+| GET | `/api/v1/events` | List research events |
+| GET | `/api/v1/events/{event_id}` | Read one research event |
+| GET | `/api/v1/events/{event_id}/caused-events` | List events caused by one event |
 
 `GET /api/v1/questions` accepts optional `project_id` and `status` query parameters.
 
@@ -91,5 +111,7 @@ The initial PROJECT SENTIENCE question is registered without hypotheses. An empt
 `GET /api/v1/evidence` accepts optional `evidence_type`, `limit`, and `offset`.
 
 `GET /api/v1/claims/{claim_id}/evidence` and `GET /api/v1/evidence/{evidence_id}/claims` accept optional `relation`, `limit`, and `offset`. An unknown claim or evidence record returns 404.
+
+`GET /api/v1/events/count` accepts the same filters except `limit` and `offset`: `event_type`, `actor_type`, `actor_id`, `subject_type`, `subject_id`, `correlation_id`, `since`, and `until`. The response is `{"count": N}` from SQL `COUNT(*)`. A passed `limit` does not change that count. `GET /api/v1/events` accepts those filters plus optional `limit` (1–100) and `offset`. `since` and `until` are inclusive bounds on `occurred_at` and must include a timezone. `until` earlier than `since` returns 422. An unknown event id returns 404. A filter that matches nothing returns an empty list or a count of zero. List results are ordered by `recorded_at` descending, then `id` ascending. `GET /api/v1/events/{event_id}/caused-events` uses the same limit, offset, and ordering for events whose `causation_id` is that event.
 
 Interactive schemas are served at `/docs`.

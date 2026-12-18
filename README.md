@@ -36,7 +36,15 @@ ANIMA must distinguish phenomenal consciousness, access consciousness, metacogni
 
 ## Current status
 
-Foundation v0.1 — repository and architecture setup.
+Foundation v0.1 records programmes, projects, questions, hypotheses, claims, evidence, and an append-only research event ledger. The ledger starts empty. ANIMA does not invent events for records that already exist.
+
+## Research event ledger
+
+An event records what happened, when it was claimed to happen, when PostgreSQL stored it, who or what initiated it, and which research object it concerned. The relation is provenance. It is not a truth score.
+
+`occurred_at` is the claimed time. `recorded_at` is the database time. Event names look like `research.claim.registered`. One source of activity can relate to different subjects without rewriting an earlier event. The Observatory reads this ledger. It does not fill it.
+
+Server-Sent Events, when they are added, can announce new records. They are not the ledger.
 
 ## Documentation
 
