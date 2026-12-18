@@ -88,9 +88,23 @@ Approving a plan requires a non-empty approved plan. Starting requires that appr
 
 `agents`, `agent_roles`, and `agent_role_assignments` are separate tables. An agent is an identity. It has no provider, model, credential, or prompt column. A role version is a description of a research function. `responsibilities` and `constraints` are arrays of strings. They are not permissions and they are not executed. After creation, those definition fields cannot be updated. Status may become `deprecated`. An assignment stores the role version id, not only the role key. Revocation fills `revoked_at`.
 
-`register_agent`, `update_agent`, `change_agent_status`, `create_role_version`, `deprecate_role_version`, `assign_role`, and `revoke_assignment` validate the operation, append one event through `record_event`, and do not commit. The events are `agent.agent.registered`, `agent.agent.updated`, `agent.agent.status_changed`, `agent.role.created`, `agent.role.status_changed`, `agent.role.assignment_created`, and `agent.role.assignment_revoked`. The last of these records deprecation. The definition itself is not edited. When `actor_type` is `agent`, `actor_id` must be the UUID of an active registered agent, stored as a string. Other actor types keep the existing optional string. The ledger schema is unchanged.
+`register_agent`, `update_agent`, `change_agent_status`, `create_role_version`, `deprecate_role_version`, `assign_role`, and `revoke_assignment` validate the operation, append one event through `record_event`, and do not commit. The events are `agent.agent.registered`, `agent.agent.updated`, `agent.agent.status_changed`, `agent.role.created`, `agent.role.status_changed`, `agent.role.assignment_created`, and `agent.role.assignment_revoked`. Deprecation of a role version records `agent.role.status_changed`. The definition itself is not edited. When `actor_type` is `agent`, `actor_id` must be the UUID of an active registered agent, stored as a string. Other actor types keep the existing optional string. The ledger schema is unchanged.
 
 Migration `0008_agent_registry` seeds coordinator, explorer, analyst, critic, and synthesizer at version 1. The insert uses `ON CONFLICT DO NOTHING`. It does not seed agents, assignments, or events. There is no public write route.
+
+## Model profiles and providers
+
+`agent_model_profiles` is separate from `agents` and `agent_roles`. A profile names one agent, one `provider_key`, one `model_key`, and one version. It stores no API key, token, or prompt. `configuration` is a JSON object. Key names are rejected when their normalized form contains the same restricted tokens as the event ledger, including `token`, `password`, `credential`, and `secret`. String values are not scanned. `max_tokens`, `max_new_tokens`, and `max_output_tokens` remain allowed because they are length limits.
+
+A stored version does not change its provider, model, or configuration. Those changes are a new version. Status may move among `draft`, `active`, `deprecated`, and `archived`. `archived` stops. At most one version of a profile key is active. At most one active profile for an agent is the default. The first activation becomes that default when the agent has none.
+
+`create_model_profile`, `create_model_profile_version`, and `change_model_profile_status` append `agent.model_profile.created`, `agent.model_profile.version_created`, or `agent.model_profile.status_changed` through `record_event` and do not commit. The payload names the profile, version, provider, and model. It does not copy the configuration. `invoke_model_profile` reads an active profile and calls the registered adapter. It writes no research record and no ledger event.
+
+The only registered adapter is `mock`. `MockProvider` does not use the network, a clock, or a random source. The same normalized request and mock version return the same response. Its `execution_metadata` says `provider_type` is `mock`, `deterministic` is true, and `execution_mode` is `simulation`. It is not a language model. Streaming, tool calling, and multimodal input are unsupported. Real vendor adapters are not registered. Domain code does not import a vendor SDK.
+
+Structured output accepts `type`, `properties`, `required`, `enum`, `const`, `minimum`, `maximum`, `minLength`, `maxLength`, `pattern`, `minItems`, `maxItems`, `items`, and `additionalProperties`, including nested objects and arrays. Supported constraints are honored, and the result is validated before it is returned. Any other keyword, including `oneOf`, `anyOf`, `allOf`, and `not`, is an unsupported capability. Conflicting constraints produce an error rather than an invalid document.
+
+Migration `0009_agent_model_profiles` creates the table empty. There is no public write route.
 
 ## Registry API
 
@@ -127,6 +141,9 @@ Migration `0008_agent_registry` seeds coordinator, explorer, analyst, critic, an
 | GET | `/api/v1/roles` | List role definitions |
 | GET | `/api/v1/roles/{role_id}` | Read one role version |
 | GET | `/api/v1/roles/{role_id}/agents` | Read one role version with assigned agents |
+| GET | `/api/v1/model-profiles` | List model profiles |
+| GET | `/api/v1/model-profiles/{profile_id}` | Read one model profile version |
+| GET | `/api/v1/agents/{agent_id}/model-profiles` | List model profiles for one agent |
 
 `GET /api/v1/questions` accepts optional `project_id` and `status` query parameters.
 
@@ -147,5 +164,7 @@ Migration `0008_agent_registry` seeds coordinator, explorer, analyst, critic, an
 `GET /api/v1/runs` accepts optional `question_id`, `status`, `limit` (1–100), and `offset`. Results are ordered by `created_at`, then `id`. `status` is the workflow state only. An unknown question id on this collection returns an empty list. `GET /api/v1/questions/{question_id}/runs` returns 404 when the question does not exist. `GET /api/v1/runs/{run_id}` and `GET /api/v1/runs/{run_id}/events` return 404 when the run does not exist.
 
 `GET /api/v1/agents` accepts optional `agent_type`, `status`, `limit` (1–100), and `offset`. Results are ordered by display name, then slug. An empty list is a valid registry. `GET /api/v1/roles` accepts optional `role_key`, `status`, `version`, `limit`, and `offset`. Results are ordered by role key, then version. An unknown agent or role id returns 404. An invalid filter returns 422.
+
+`GET /api/v1/model-profiles` accepts optional `agent_id`, `provider_key`, `status`, `profile_key`, `limit` (1–100), and `offset`. Results are ordered by profile key, version, then id. `GET /api/v1/agents/{agent_id}/model-profiles` returns 404 when the agent does not exist and an empty list when the agent has no profiles. An unknown profile id returns 404. An invalid filter returns 422. An empty list is a valid registry.
 
 Interactive schemas are served at `/docs`.

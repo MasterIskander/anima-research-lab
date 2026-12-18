@@ -10,6 +10,7 @@ import {
   questionCountText,
 } from "@/lib/registry";
 import { agentCountText, agentLoadErrorText } from "@/lib/agents";
+import { profileCountText, profileLoadErrorText } from "@/lib/profiles";
 import { runCountText, runLoadErrorText } from "@/lib/runs";
 
 export function ActivityOverview({
@@ -20,6 +21,7 @@ export function ActivityOverview({
   eventCount,
   runCount,
   agentCount,
+  profileCount,
 }: {
   questionCount: number | null;
   hypothesisCount: number | null;
@@ -28,6 +30,7 @@ export function ActivityOverview({
   eventCount: number | null;
   runCount: number | null;
   agentCount: number | null;
+  profileCount: number | null;
 }) {
   const questionMessage =
     questionCount === null
@@ -46,6 +49,7 @@ export function ActivityOverview({
   const eventMessage = eventCount === null ? eventLoadErrorText : eventCountText(eventCount);
   const runMessage = runCount === null ? runLoadErrorText : runCountText(runCount);
   const agentMessage = agentCount === null ? agentLoadErrorText : agentCountText(agentCount);
+  const profileMessage = profileCount === null ? profileLoadErrorText : profileCountText(profileCount);
 
   return (
     <section aria-labelledby="research-activity">
@@ -69,6 +73,15 @@ export function ActivityOverview({
           {agentCount !== null ? (
             <Link href="/agents" className="mt-3 inline-block text-sm text-accent">
               View agents
+            </Link>
+          ) : null}
+        </RuledCell>
+        <RuledCell>
+          <h3 className="text-sm font-medium text-foreground">Model profiles</h3>
+          <p className="mt-2 text-sm leading-6 text-muted">{profileMessage}</p>
+          {profileCount !== null ? (
+            <Link href="/model-profiles" className="mt-3 inline-block text-sm text-accent">
+              View model profiles
             </Link>
           ) : null}
         </RuledCell>

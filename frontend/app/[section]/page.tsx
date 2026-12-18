@@ -9,6 +9,7 @@ import { ProjectRegister } from "@/components/dashboard/ProjectRegister";
 import { ClaimRegister } from "@/components/dashboard/ClaimRegister";
 import { EvidenceRegister } from "@/components/dashboard/EvidenceRegister";
 import { HypothesisRegister } from "@/components/dashboard/HypothesisRegister";
+import { ModelProfileRegister } from "@/components/dashboard/ModelProfileRegister";
 import { QuestionRegister } from "@/components/dashboard/QuestionRegister";
 import { RoleRegister } from "@/components/dashboard/RoleRegister";
 import { RunRegister } from "@/components/dashboard/RunRegister";
@@ -77,6 +78,10 @@ export default async function RegisterPage({ params, searchParams }: SectionPara
 
   if (register.slug === "roles") {
     return <RoleRegister />;
+  }
+
+  if (register.slug === "model-profiles") {
+    return <ModelProfileRegister />;
   }
 
   if (register.slug === "runs") {

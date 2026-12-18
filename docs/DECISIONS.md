@@ -103,3 +103,15 @@ An assignment pins one agent to one exact role version. Revocation keeps the ass
 Registry mutations and their research events commit in the same caller-owned transaction. `research_events.actor_id` remains a string. When the actor is a registered agent, the service writes that agent's UUID as text. The ledger does not gain a foreign key to `agents`. Historical and external actor identifiers stay valid.
 
 The five initial role definitions are catalog data. They are not agents, and the seed does not write events. There is no public mutation route for the registry.
+
+## ADR-013 — Model profiles and provider adapters
+
+**Status:** Accepted.
+
+An agent, a role, and a model profile stay separate. The profile records the provider key, model key, version, and a JSON configuration for one agent. It does not store API keys or prompts. A stored version is immutable in those technical fields. Changing them creates a new version, so an old profile id still means the old configuration.
+
+One profile key has one active version. One agent has one active default profile. Status changes and new versions are ledger events in the caller's transaction. The event identifies the profile and does not copy the configuration.
+
+Provider adapters sit behind one registry. Domain code does not call a vendor SDK. The first adapter is MockProvider, a deterministic simulator. It is not a language model, and calling it does not create scientific records. When it returns structured output, that value satisfies the supported JSON Schema subset and has been checked against the schema. Unsupported schema keywords are rejected. Real adapters are not registered in this stage. Secrets for any later adapter stay in server configuration, not in PostgreSQL.
+
+Using one model for two roles does not make their results independent. The profile shows the provider and model so that sharing is visible. A model name alone does not guarantee that a future live call can be repeated.

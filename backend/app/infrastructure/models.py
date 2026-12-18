@@ -2,6 +2,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     Enum,
@@ -19,6 +20,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.domain.agents import AgentStatus, AgentType, RoleStatus
+from app.domain.model_profiles import ProfileStatus
 from app.domain.events import ActorType
 from app.domain.runs import RunStatus
 from app.domain.registry import (
@@ -599,6 +601,7 @@ class Agent(Base):
         back_populates="agent",
         order_by="AgentRoleAssignment.assigned_at, AgentRoleAssignment.id",
     )
+    model_profiles: Mapped[list["AgentModelProfile"]] = relationship(back_populates="agent")
 
 
 class AgentRole(Base):
@@ -702,3 +705,94 @@ class AgentRoleAssignment(Base):
 
     agent: Mapped[Agent] = relationship(back_populates="assignments")
     role: Mapped[AgentRole] = relationship(back_populates="assignments")
+
+
+class AgentModelProfile(Base):
+    __tablename__ = "agent_model_profiles"
+    __table_args__ = (
+        UniqueConstraint(
+            "agent_id",
+            "profile_key",
+            "version",
+            name="uq_agent_model_profiles_agent_key_version",
+        ),
+        CheckConstraint("length(profile_key) > 0", name="ck_agent_model_profiles_key_not_empty"),
+        CheckConstraint("version > 0", name="ck_agent_model_profiles_version_positive"),
+        CheckConstraint(
+            "length(provider_key) > 0",
+            name="ck_agent_model_profiles_provider_not_empty",
+        ),
+        CheckConstraint("length(model_key) > 0", name="ck_agent_model_profiles_model_not_empty"),
+        CheckConstraint(
+            "length(display_name) > 0",
+            name="ck_agent_model_profiles_display_name_not_empty",
+        ),
+        CheckConstraint(
+            "jsonb_typeof(configuration) = 'object'",
+            name="ck_agent_model_profiles_configuration_object",
+        ),
+        CheckConstraint(
+            "anima_jsonb_keys_are_public(configuration)",
+            name="ck_agent_model_profiles_configuration_public",
+        ),
+        CheckConstraint(
+            "is_default = false OR status = 'active'::agent_model_profile_status",
+            name="ck_agent_model_profiles_default_is_active",
+        ),
+        Index("ix_agent_model_profiles_agent_id", "agent_id"),
+        Index("ix_agent_model_profiles_provider_key", "provider_key"),
+        Index("ix_agent_model_profiles_status", "status"),
+        Index("ix_agent_model_profiles_profile_key", "profile_key"),
+        Index(
+            "uq_agent_model_profiles_active_key",
+            "agent_id",
+            "profile_key",
+            unique=True,
+            postgresql_where=text("status = 'active'::agent_model_profile_status"),
+        ),
+        Index(
+            "uq_agent_model_profiles_default",
+            "agent_id",
+            unique=True,
+            postgresql_where=text(
+                "is_default AND status = 'active'::agent_model_profile_status"
+            ),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    agent_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("agents.id", name="fk_agent_model_profiles_agent_id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    profile_key: Mapped[str] = mapped_column(String(80), nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    provider_key: Mapped[str] = mapped_column(String(80), nullable=False)
+    model_key: Mapped[str] = mapped_column(String(120), nullable=False)
+    display_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    configuration: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    status: Mapped[ProfileStatus] = mapped_column(
+        Enum(
+            ProfileStatus,
+            name="agent_model_profile_status",
+            native_enum=True,
+            values_callable=_enum_values,
+        ),
+        nullable=False,
+    )
+    is_default: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )
+
+    agent: Mapped[Agent] = relationship(back_populates="model_profiles")

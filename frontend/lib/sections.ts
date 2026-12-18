@@ -40,6 +40,11 @@ export const registers = [
     statement: "No role definitions recorded yet.",
   },
   {
+    slug: "model-profiles",
+    label: "Model Profiles",
+    statement: "No model profiles registered yet.",
+  },
+  {
     slug: "evidence",
     label: "Evidence",
     statement: "No evidence registered yet.",

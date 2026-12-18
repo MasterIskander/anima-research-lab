@@ -233,6 +233,16 @@ def _canonical_key(key: str) -> str:
     return "".join(character for character in key.lower() if character.isalnum())
 
 
+def json_key_is_restricted(key: str) -> bool:
+    """Reject a key whose normalized name contains a restricted token.
+
+    Normalization lowercases the name and removes every character that is not a
+    letter or digit. String values are not inspected.
+    """
+
+    return _key_is_restricted(key)
+
+
 def _key_is_restricted(key: str) -> bool:
     canonical = _canonical_key(key)
     if not canonical:

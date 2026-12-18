@@ -28,6 +28,7 @@ If documents conflict, stop and report the conflict.
 - Store secrets only in environment variables or approved secret stores.
 - Never commit `.env`, credentials, private datasets, or personal data.
 - Tests must work with MockProvider and must not require paid model APIs.
+- MockProvider is a deterministic simulator, not a language model. Domain code must not call a vendor SDK. Do not store provider secrets in the database, the event ledger, or Observatory payloads.
 - Prefer the smallest complete implementation over speculative abstractions.
 
 ## Multi-agent collaboration

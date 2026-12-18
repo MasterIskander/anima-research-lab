@@ -4,6 +4,7 @@ from app.api.routes.agents import router as agents_router
 from app.api.routes.claims import claims_router, evidence_router
 from app.api.routes.events import router as events_router
 from app.api.routes.health import router as health_router
+from app.api.routes.model_profiles import router as model_profiles_router
 from app.api.routes.registry import (
     hypotheses_router,
     programmes_router,
@@ -33,3 +34,4 @@ app.include_router(evidence_router)
 app.include_router(events_router)
 app.include_router(runs_router)
 app.include_router(agents_router)
+app.include_router(model_profiles_router)

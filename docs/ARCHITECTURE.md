@@ -89,9 +89,7 @@ Domain and application code must not depend directly on a vendor SDK.
 
 A provider adapter accepts a normalized request and returns a validated normalized result.
 
-Initial implementation: deterministic MockProvider.
-
-Real providers are optional adapters with timeouts, retry limits, error normalization, and budget controls.
+The current adapter is a deterministic MockProvider. It is a simulator, not a language model. Real providers are not registered. A later adapter needs timeouts, retry limits, error normalization, and budget controls. The profile and contract are specified in section 11.
 
 ## 6. API conventions
 
@@ -164,7 +162,7 @@ The payload is a JSON object. It may carry operation metadata, identifiers, a sh
 
 Migration `0005_research_event_ledger` does not backfill events for records that already exist. An empty ledger is the correct state after installation.
 
-Ordinary programme, project, question, hypothesis, claim, and evidence edits are not recorded automatically. A research-run transition appends its own event in the same database transaction as the status change. An agent-registry mutation does the same. Provider calls are not part of this ledger. `actor_id` stays a string. A registered agent may be named by writing its UUID into that string. There is no foreign key from the ledger to `agents`.
+Ordinary programme, project, question, hypothesis, claim, and evidence edits are not recorded automatically. A research-run transition appends its own event in the same database transaction as the status change. An agent-registry mutation does the same. Creating a model profile or changing its status does the same. A MockProvider call does not append an event. Real provider calls are not registered. `actor_id` stays a string. A registered agent may be named by writing its UUID into that string. There is no foreign key from the ledger to `agents`.
 
 Future Server-Sent Events may announce that a new event was recorded. Those notifications are not the audit record.
 
@@ -191,7 +189,7 @@ Read routes:
 
 ## 10. Agent registry
 
-An agent is a stable laboratory participant. The identity does not store a provider, a model, an API key, or a prompt. Provider and model profiles belong to a later stage.
+An agent is a stable laboratory participant. The identity does not store a provider, a model, an API key, or a prompt. Those facts belong to a model profile.
 
 A role is a versioned description of a research function. `role_key` stays the same across versions. `version` starts at 1. The pair is unique. Title, description, responsibilities, and constraints are fixed after the version is created. A later change is a new version. Status may move to `deprecated`. Deprecation does not delete the version or the assignments that already point at it.
 
@@ -220,7 +218,31 @@ Migration `0008_agent_registry` creates the three tables and seeds five role def
 
 The Observatory reads these routes. It shows an empty agent registry as `No research agents registered yet.` The roles page states that a role definition is not an agent instance.
 
-## 11. Security boundaries
+## 11. Model profiles and providers
+
+An agent, a role, and a model profile are three records. The profile is the technical configuration: which provider key and model key an agent may use, at which version. It does not make the agent a model, and it does not start a research run.
+
+`agent_model_profiles` belongs to one agent. Deleting that agent is restricted. A row is identified by `(agent_id, profile_key, version)`. After insert, the provider, model, display name, description, and configuration cannot change. A different configuration is a new version, so an existing profile id keeps the configuration it had. Status may move from `draft` to `active` or `archived`, from `active` to `deprecated` or `archived`, and from `deprecated` back to `active` or on to `archived`. `archived` stops. One profile key has at most one active version. One agent has at most one active default profile. The first activation becomes that default when none exists.
+
+`configuration` is a JSON object. Its key names use the ledger's normalization: lowercase letters and digits, then a substring check for restricted tokens such as `apikey`, `password`, `secret`, `credential`, and `token`. The values are not scanned. `max_tokens`, `max_new_tokens`, and `max_output_tokens` are length limits and stay allowed. The database rejects a restricted key even if application code is bypassed. The rejection message does not echo the stored value.
+
+Profile services append one research event and do not commit. The events are `agent.model_profile.created`, `agent.model_profile.version_created`, and `agent.model_profile.status_changed`. The payload identifies the profile, version, provider, and model. It does not copy the configuration, a prompt, or a secret. A failed event rolls the profile change back. Reading a profile writes no event.
+
+The provider contract lives under `app.providers`. A request names the agent, role key, profile id, and profile version. A response carries output, optional structured output, a finish reason, usage, and execution metadata. Errors are typed: unavailable, timeout, invalid response, unsupported capability, rate limit, and configuration. Messages do not include secrets or stack traces. The registry returns an adapter by `provider_key`. Unknown keys fail before a call. Adapters are registered in code. The laboratory does not import or execute arbitrary provider plugins.
+
+`mock` is the only adapter in this stage. `MockProvider` does not open a network connection, read a clock, or draw a random value. The same normalized request and mock version produce the same response. Streaming, tool calling, and multimodal input are refused rather than simulated. `execution_metadata` records `provider_type: mock`, `deterministic: true`, `mock_provider_version`, and `execution_mode: simulation`. The mock does not create claims, evidence, hypotheses, or run transitions. A model identifier alone does not make a later real provider call reproducible; that also depends on the provider, the model revision, and the parameters.
+
+Structured output uses an explicit JSON Schema subset: `type`, `properties`, `required`, `enum`, `const`, `minimum`, `maximum`, `minLength`, `maxLength`, `pattern`, `minItems`, `maxItems`, `items`, and `additionalProperties`, including nested objects and arrays. Every supported constraint is applied. The value is checked against that schema before a successful response is returned. A keyword outside the subset, including `oneOf`, `anyOf`, `allOf`, and `not`, is rejected as an unsupported capability. Contradictory constraints are rejected instead of producing a value that fails the schema.
+
+There is no public route that creates or edits a profile. The read routes are:
+
+- `GET /api/v1/model-profiles`
+- `GET /api/v1/model-profiles/{profile_id}`
+- `GET /api/v1/agents/{agent_id}/model-profiles`
+
+Migration `0009_agent_model_profiles` creates the table empty. The Observatory shows that empty state and says a profile is not a running research agent. When two profiles name the same provider and model, the page says that sharing a model does not make their roles independent judges.
+
+## 12. Security boundaries
 
 All user input, retrieved documents, external sources, and model outputs are untrusted.
 
@@ -228,7 +250,7 @@ Foundation must not execute arbitrary model-generated code or shell commands.
 
 Public-safe events must be filtered before delivery. Private prompts, credentials, personal data, and hidden reasoning are never public observatory content.
 
-## 12. Deployment
+## 13. Deployment
 
 Development is local-first and environment-driven.
 

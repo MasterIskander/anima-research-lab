@@ -1,6 +1,7 @@
 import {
   Bot,
   CircleHelp,
+  Cpu,
   FileSearch,
   FileText,
   GitBranch,
@@ -26,6 +27,7 @@ const registerIcons: Record<RegisterSlug, LucideIcon> = {
   runs: Route,
   agents: Bot,
   roles: Users,
+  "model-profiles": Cpu,
   reports: FileText,
   events: ScrollText,
 };

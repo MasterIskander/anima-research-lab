@@ -116,11 +116,11 @@ ResearchQuestion → ResearchClaim → ResearchClaimEvidence → ResearchEvidenc
 ResearchQuestion → ResearchRun
 ```
 
-Research events can name any of those objects without a foreign key from `subject_id`. Run transitions are the first operations that append events themselves. Ordinary registry edits do not.
+Research events can name any of those objects without a foreign key from `subject_id`. Run transitions, agent-registry mutations, and model-profile mutations append events in the same transaction as the change. Ordinary programme, project, question, hypothesis, claim, and evidence edits do not.
 
-Seeded records are the PROJECT SENTIENCE programme, one project, and one question. Hypotheses, claims, evidence, events, and runs start empty. Tests use the isolated database `anima_test` and do not call a paid model API.
+Seeded records are the PROJECT SENTIENCE programme, one project, one question, and five role definitions. Hypotheses, claims, evidence, events, runs, agents, and model profiles start empty. Tests use the isolated database `anima_test` and do not call a paid model API.
 
-The Observatory reads those APIs. Server-Sent Events are not implemented. Agents, providers, task workers, and reports are not implemented.
+The Observatory reads those APIs. Server-Sent Events are not implemented. The research runtime, live updates, and reports are not implemented.
 
 ## Remaining stages
 
@@ -129,9 +129,9 @@ The Observatory reads those APIs. Server-Sent Events are not implemented. Agents
 | FND-001–004 | Infrastructure and application | Done |
 | FND-005–009 | Registries and event ledger | Done |
 | FND-010 | Research runs and workflow engine | Done |
-| FND-011 | Agent registry and roles | Next |
-| FND-012 | Provider abstraction and MockProvider | Planned |
-| FND-013 | Research runtime and task orchestration | Planned |
+| FND-011 | Agent registry and roles | Done |
+| FND-012 | Provider abstraction and MockProvider | Done |
+| FND-013 | Research runtime and task orchestration | Next |
 | FND-014 | Multi-agent research demonstration | Planned |
 | FND-015 | Observatory live updates | Planned |
 | FND-016 | Reports and reproducibility | Planned |
@@ -168,15 +168,13 @@ The full FND-011 ticket, including schema, API, tests, and acceptance criteria, 
 
 ### FND-012 — Provider Abstraction and MockProvider
 
-Record how an agent is connected to a technical system, and define the adapter that will later perform model calls.
+Done. `AgentModelProfile` records how an agent is connected to a technical system. It is not the agent and not the role. A version stores `provider_key`, `model_key`, and a JSON configuration without API keys. That version does not change its technical fields later. The Observatory shows the provider and model, including when two profiles share them, so a shared model is not presented as an independent check.
 
-`AgentModelProfile` belongs here. It stores known provider and model facts for an agent, without API keys or live calls. This is the stage that can show when an analyst and a critic share one model.
-
-A provider adapter accepts a normalized request and returns a validated result. The first adapter is a deterministic MockProvider. Tests must not require a paid API. Real providers, if added later, need timeouts, retry limits, normalized errors, and budget controls. Domain code must not call a vendor SDK directly.
+The provider contract accepts a normalized request and returns a validated result. The registered adapter is a deterministic MockProvider. It does not call a network, and it does not create claims, evidence, hypotheses, or run transitions. Structured output is limited to an explicit JSON Schema subset. Supported constraints are enforced and the result is validated; other keywords are rejected. Real providers are not registered. Domain code does not call a vendor SDK. A later real adapter still needs timeouts, retry limits, normalized errors, and budget controls.
 
 ### FND-013 — Research Runtime and Task Orchestration
 
-Bounded tasks inside a research run: explicit task contracts, retry, runtime, and cancellation limits. The run state machine from FND-010 remains the authority for run status. This stage does not add a second, hidden workflow.
+Next. Bounded tasks inside a research run: explicit task contracts, retry, runtime, and cancellation limits. The run state machine from FND-010 remains the authority for run status. This stage does not add a second, hidden workflow. A task may name a model profile version. FND-012 does not execute a research run.
 
 ### FND-014 — Multi-Agent Research Demonstration
 
@@ -198,4 +196,4 @@ A clean checkout can start PostgreSQL, the API, and the frontend; apply migratio
 
 A stage is complete only when implementation, tests, documentation, and error handling are addressed. Reports include the files changed, the tests that were run, and the results.
 
-Do not start parallel work on the same migration or shared API contract. Do not commit secrets, `.env`, or private datasets. Do not seed hypotheses, claims, evidence, events, runs, or agents unless a later accepted ticket names the exact records. Do not treat workflow status, a review decision, or a model output as proof of a scientific claim.
+Do not start parallel work on the same migration or shared API contract. Do not commit secrets, `.env`, or private datasets. Do not seed hypotheses, claims, evidence, events, runs, agents, or model profiles unless a later accepted ticket names the exact records. Do not treat workflow status, a review decision, or a model output as proof of a scientific claim.
