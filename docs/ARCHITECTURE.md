@@ -164,7 +164,7 @@ The payload is a JSON object. It may carry operation metadata, identifiers, a sh
 
 Migration `0005_research_event_ledger` does not backfill events for records that already exist. An empty ledger is the correct state after installation.
 
-Registry changes are not recorded automatically. A research-run transition appends its own event in the same database transaction as the status change. Agents and provider calls are not part of this ledger yet.
+Ordinary programme, project, question, hypothesis, claim, and evidence edits are not recorded automatically. A research-run transition appends its own event in the same database transaction as the status change. An agent-registry mutation does the same. Provider calls are not part of this ledger. `actor_id` stays a string. A registered agent may be named by writing its UUID into that string. There is no foreign key from the ledger to `agents`.
 
 Future Server-Sent Events may announce that a new event was recorded. Those notifications are not the audit record.
 
@@ -180,7 +180,7 @@ The transition service checks the current row with `SELECT FOR UPDATE`, validate
 
 `started_at` is the caller-supplied time of the transition into `running`. `completed_at` is the caller-supplied time of the transition into a terminal state. Missing times are not filled in by the clock.
 
-Migration `0007_research_runs` creates the table empty.
+Migration `0007_research_runs` creates the table empty. A run does not yet record which agent took part. That participation belongs to a later runtime stage.
 
 Read routes:
 
@@ -189,7 +189,38 @@ Read routes:
 - `GET /api/v1/questions/{question_id}/runs`
 - `GET /api/v1/runs/{run_id}/events`
 
-## 10. Security boundaries
+## 10. Agent registry
+
+An agent is a stable laboratory participant. The identity does not store a provider, a model, an API key, or a prompt. Provider and model profiles belong to a later stage.
+
+A role is a versioned description of a research function. `role_key` stays the same across versions. `version` starts at 1. The pair is unique. Title, description, responsibilities, and constraints are fixed after the version is created. A later change is a new version. Status may move to `deprecated`. Deprecation does not delete the version or the assignments that already point at it.
+
+`responsibilities` and `constraints` are JSON arrays of descriptive strings. They are not executable instructions, authorization rules, or permissions.
+
+An assignment points at one agent and one exact role version. Revocation sets `revoked_at` and keeps the row. Assigning that role version again inserts a new row. The database rejects a second active assignment of the same role version to the same agent. A deprecated role version cannot be newly assigned. A disabled or archived agent cannot receive a new assignment. Disabling or archiving an agent does not delete the agent or its assignments.
+
+The registry services validate the change, append one research event, and do not commit. The caller owns the transaction. If the event cannot be recorded, the registry change rolls back with it. The seeded role catalog does not invent events.
+
+Agent status moves from `draft` to `active` or `archived`, from `active` to `disabled` or `archived`, and from `disabled` back to `active` or on to `archived`. `archived` stops.
+
+There is no public route that creates, updates, or deletes an agent, a role, or an assignment.
+
+Read routes:
+
+- `GET /api/v1/agents`
+- `GET /api/v1/agents/{agent_id}`
+- `GET /api/v1/agents/{agent_id}/roles`
+- `GET /api/v1/roles`
+- `GET /api/v1/roles/{role_id}`
+- `GET /api/v1/roles/{role_id}/agents`
+
+`GET /api/v1/agents` accepts `agent_type`, `status`, `limit` (1–100), and `offset`. Results are ordered by display name, then slug. `GET /api/v1/roles` accepts `role_key`, `status`, `version`, `limit`, and `offset`. Results are ordered by role key, then version. An unknown id returns 404. An invalid filter returns 422. An empty agent list is a valid registry.
+
+Migration `0008_agent_registry` creates the three tables and seeds five role definitions at version 1: coordinator, explorer, analyst, critic, and synthesizer. It does not seed agents or assignments. Repeating the seed does not overwrite a definition.
+
+The Observatory reads these routes. It shows an empty agent registry as `No research agents registered yet.` The roles page states that a role definition is not an agent instance.
+
+## 11. Security boundaries
 
 All user input, retrieved documents, external sources, and model outputs are untrusted.
 
@@ -197,7 +228,7 @@ Foundation must not execute arbitrary model-generated code or shell commands.
 
 Public-safe events must be filtered before delivery. Private prompts, credentials, personal data, and hidden reasoning are never public observatory content.
 
-## 11. Deployment
+## 12. Deployment
 
 Development is local-first and environment-driven.
 

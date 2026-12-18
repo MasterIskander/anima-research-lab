@@ -89,3 +89,17 @@ A research run is one registered attempt to investigate a question. Its status i
 Transitions are allowed only by the application state machine. Any non-terminal state may fail or be cancelled. Only a running run may become budget-exhausted. Terminal states do not continue.
 
 The service locks the row with `SELECT FOR UPDATE`, updates the run, and appends a research event in the same transaction. The caller commits. There is no public mutation route. Plans, summaries, and event payloads reject restricted key names and do not store hidden reasoning.
+
+## ADR-012 — Agent identity and versioned roles
+
+**Status:** Accepted.
+
+An agent is a stable participant. Its identity is independent of the provider or model that may later serve it. Those profiles are a later stage. The agent row stores no credentials, prompts, or model fields.
+
+A role version describes a research function. Responsibilities and constraints are descriptive strings. They do not authorize execution and they are not instructions the laboratory runs. A version is immutable after creation. A new definition is a new version. Deprecation keeps the row.
+
+An assignment pins one agent to one exact role version. Revocation keeps the assignment. History remains when an agent is disabled or archived.
+
+Registry mutations and their research events commit in the same caller-owned transaction. `research_events.actor_id` remains a string. When the actor is a registered agent, the service writes that agent's UUID as text. The ledger does not gain a foreign key to `agents`. Historical and external actor identifiers stay valid.
+
+The five initial role definitions are catalog data. They are not agents, and the seed does not write events. There is no public mutation route for the registry.

@@ -9,12 +9,8 @@ import {
   hypothesisCountText,
   questionCountText,
 } from "@/lib/registry";
+import { agentCountText, agentLoadErrorText } from "@/lib/agents";
 import { runCountText, runLoadErrorText } from "@/lib/runs";
-
-const agents = {
-  title: "Registered agents",
-  message: "No agents registered yet.",
-} as const;
 
 export function ActivityOverview({
   questionCount,
@@ -23,6 +19,7 @@ export function ActivityOverview({
   evidenceCount,
   eventCount,
   runCount,
+  agentCount,
 }: {
   questionCount: number | null;
   hypothesisCount: number | null;
@@ -30,6 +27,7 @@ export function ActivityOverview({
   evidenceCount: number | null;
   eventCount: number | null;
   runCount: number | null;
+  agentCount: number | null;
 }) {
   const questionMessage =
     questionCount === null
@@ -47,6 +45,7 @@ export function ActivityOverview({
       : evidenceCountText(evidenceCount);
   const eventMessage = eventCount === null ? eventLoadErrorText : eventCountText(eventCount);
   const runMessage = runCount === null ? runLoadErrorText : runCountText(runCount);
+  const agentMessage = agentCount === null ? agentLoadErrorText : agentCountText(agentCount);
 
   return (
     <section aria-labelledby="research-activity">
@@ -65,8 +64,13 @@ export function ActivityOverview({
           ) : null}
         </RuledCell>
         <RuledCell>
-          <h3 className="text-sm font-medium text-foreground">{agents.title}</h3>
-          <p className="mt-2 text-sm leading-6 text-muted">{agents.message}</p>
+          <h3 className="text-sm font-medium text-foreground">Registered agents</h3>
+          <p className="mt-2 text-sm leading-6 text-muted">{agentMessage}</p>
+          {agentCount !== null ? (
+            <Link href="/agents" className="mt-3 inline-block text-sm text-accent">
+              View agents
+            </Link>
+          ) : null}
         </RuledCell>
         <RuledCell>
           <h3 className="text-sm font-medium text-foreground">Research questions</h3>

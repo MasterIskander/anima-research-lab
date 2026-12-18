@@ -10,6 +10,7 @@ import {
   Route,
   ScrollText,
   Telescope,
+  Users,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -24,6 +25,7 @@ const registerIcons: Record<RegisterSlug, LucideIcon> = {
   evidence: Library,
   runs: Route,
   agents: Bot,
+  roles: Users,
   reports: FileText,
   events: ScrollText,
 };

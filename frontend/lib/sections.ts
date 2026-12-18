@@ -32,7 +32,12 @@ export const registers = [
   {
     slug: "agents",
     label: "Agents",
-    statement: "No agents registered yet.",
+    statement: "No research agents registered yet.",
+  },
+  {
+    slug: "roles",
+    label: "Roles",
+    statement: "No role definitions recorded yet.",
   },
   {
     slug: "evidence",

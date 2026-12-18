@@ -33,6 +33,7 @@ import {
   parseEventList,
   type ResearchEvent,
 } from "@/lib/events";
+import { parseAgentList, parseRoleList, type ResearchAgent, type ResearchRole } from "@/lib/agents";
 import { parseRunList, type ResearchRun } from "@/lib/runs";
 import type { LaboratoryStatus } from "@/lib/types";
 
@@ -422,3 +423,21 @@ export const getRunEvents = cache(
     return parseEventList(upstream.body);
   },
 );
+
+export const getAgents = cache(async (): Promise<RegistryResult<ResearchAgent>> => {
+  await connection();
+  const upstream = await fetchUpstream("/api/v1/agents", MAX_REGISTRY_CHARS);
+  if (!upstream?.ok) {
+    return { ok: false };
+  }
+  return parseAgentList(upstream.body);
+});
+
+export const getRoles = cache(async (): Promise<RegistryResult<ResearchRole>> => {
+  await connection();
+  const upstream = await fetchUpstream("/api/v1/roles", MAX_REGISTRY_CHARS);
+  if (!upstream?.ok) {
+    return { ok: false };
+  }
+  return parseRoleList(upstream.body);
+});

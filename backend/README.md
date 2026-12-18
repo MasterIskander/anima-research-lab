@@ -84,6 +84,14 @@ Approving a plan requires a non-empty approved plan. Starting requires that appr
 
 `started_at` records the supplied time of the transition into `running`. `completed_at` records the supplied time of a terminal transition. The service does not substitute the database clock for a missing time.
 
+## Agent registry
+
+`agents`, `agent_roles`, and `agent_role_assignments` are separate tables. An agent is an identity. It has no provider, model, credential, or prompt column. A role version is a description of a research function. `responsibilities` and `constraints` are arrays of strings. They are not permissions and they are not executed. After creation, those definition fields cannot be updated. Status may become `deprecated`. An assignment stores the role version id, not only the role key. Revocation fills `revoked_at`.
+
+`register_agent`, `update_agent`, `change_agent_status`, `create_role_version`, `deprecate_role_version`, `assign_role`, and `revoke_assignment` validate the operation, append one event through `record_event`, and do not commit. The events are `agent.agent.registered`, `agent.agent.updated`, `agent.agent.status_changed`, `agent.role.created`, `agent.role.status_changed`, `agent.role.assignment_created`, and `agent.role.assignment_revoked`. The last of these records deprecation. The definition itself is not edited. When `actor_type` is `agent`, `actor_id` must be the UUID of an active registered agent, stored as a string. Other actor types keep the existing optional string. The ledger schema is unchanged.
+
+Migration `0008_agent_registry` seeds coordinator, explorer, analyst, critic, and synthesizer at version 1. The insert uses `ON CONFLICT DO NOTHING`. It does not seed agents, assignments, or events. There is no public write route.
+
 ## Registry API
 
 | Method | Path | Purpose |
@@ -113,6 +121,12 @@ Approving a plan requires a non-empty approved plan. Starting requires that appr
 | GET | `/api/v1/runs/{run_id}` | Read one research run |
 | GET | `/api/v1/questions/{question_id}/runs` | List runs for a question |
 | GET | `/api/v1/runs/{run_id}/events` | List events for a run |
+| GET | `/api/v1/agents` | List research agents |
+| GET | `/api/v1/agents/{agent_id}` | Read one research agent |
+| GET | `/api/v1/agents/{agent_id}/roles` | Read one agent with role assignments |
+| GET | `/api/v1/roles` | List role definitions |
+| GET | `/api/v1/roles/{role_id}` | Read one role version |
+| GET | `/api/v1/roles/{role_id}/agents` | Read one role version with assigned agents |
 
 `GET /api/v1/questions` accepts optional `project_id` and `status` query parameters.
 
@@ -131,5 +145,7 @@ Approving a plan requires a non-empty approved plan. Starting requires that appr
 `GET /api/v1/events/count` accepts the same filters except `limit` and `offset`: `event_type`, `actor_type`, `actor_id`, `subject_type`, `subject_id`, `correlation_id`, `since`, and `until`. The response is `{"count": N}` from SQL `COUNT(*)`. A passed `limit` does not change that count. `GET /api/v1/events` accepts those filters plus optional `limit` (1–100) and `offset`. `since` and `until` are inclusive bounds on `occurred_at` and must include a timezone. `until` earlier than `since` returns 422. An unknown event id returns 404. A filter that matches nothing returns an empty list or a count of zero. List results are ordered by `recorded_at` descending, then `id` ascending. `GET /api/v1/events/{event_id}/caused-events` uses the same limit, offset, and ordering for events whose `causation_id` is that event.
 
 `GET /api/v1/runs` accepts optional `question_id`, `status`, `limit` (1–100), and `offset`. Results are ordered by `created_at`, then `id`. `status` is the workflow state only. An unknown question id on this collection returns an empty list. `GET /api/v1/questions/{question_id}/runs` returns 404 when the question does not exist. `GET /api/v1/runs/{run_id}` and `GET /api/v1/runs/{run_id}/events` return 404 when the run does not exist.
+
+`GET /api/v1/agents` accepts optional `agent_type`, `status`, `limit` (1–100), and `offset`. Results are ordered by display name, then slug. An empty list is a valid registry. `GET /api/v1/roles` accepts optional `role_key`, `status`, `version`, `limit`, and `offset`. Results are ordered by role key, then version. An unknown agent or role id returns 404. An invalid filter returns 422.
 
 Interactive schemas are served at `/docs`.

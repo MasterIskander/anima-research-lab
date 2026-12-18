@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { AgentRegister } from "@/components/dashboard/AgentRegister";
 import { EventRegister } from "@/components/dashboard/EventRegister";
 import { PendingSection } from "@/components/dashboard/PendingSection";
 import { ProgrammeRegister } from "@/components/dashboard/ProgrammeRegister";
@@ -9,6 +10,7 @@ import { ClaimRegister } from "@/components/dashboard/ClaimRegister";
 import { EvidenceRegister } from "@/components/dashboard/EvidenceRegister";
 import { HypothesisRegister } from "@/components/dashboard/HypothesisRegister";
 import { QuestionRegister } from "@/components/dashboard/QuestionRegister";
+import { RoleRegister } from "@/components/dashboard/RoleRegister";
 import { RunRegister } from "@/components/dashboard/RunRegister";
 import { registers } from "@/lib/sections";
 
@@ -67,6 +69,14 @@ export default async function RegisterPage({ params, searchParams }: SectionPara
 
   if (register.slug === "evidence") {
     return <EvidenceRegister />;
+  }
+
+  if (register.slug === "agents") {
+    return <AgentRegister />;
+  }
+
+  if (register.slug === "roles") {
+    return <RoleRegister />;
   }
 
   if (register.slug === "runs") {

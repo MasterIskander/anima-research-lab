@@ -18,6 +18,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.domain.agents import AgentStatus, AgentType, RoleStatus
 from app.domain.events import ActorType
 from app.domain.runs import RunStatus
 from app.domain.registry import (
@@ -558,3 +559,146 @@ class ResearchRun(Base):
     execution_metadata: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
 
     question: Mapped[ResearchQuestion] = relationship(back_populates="runs")
+
+
+class Agent(Base):
+    __tablename__ = "agents"
+    __table_args__ = (
+        UniqueConstraint("slug", name="uq_agents_slug"),
+        CheckConstraint("length(slug) > 0", name="ck_agents_slug_not_empty"),
+        CheckConstraint("length(display_name) > 0", name="ck_agents_display_name_not_empty"),
+        Index("ix_agents_agent_type", "agent_type"),
+        Index("ix_agents_status", "status"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    slug: Mapped[str] = mapped_column(String(120), nullable=False)
+    display_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    agent_type: Mapped[AgentType] = mapped_column(
+        Enum(AgentType, name="agent_type", native_enum=True, values_callable=_enum_values),
+        nullable=False,
+    )
+    status: Mapped[AgentStatus] = mapped_column(
+        Enum(AgentStatus, name="agent_status", native_enum=True, values_callable=_enum_values),
+        nullable=False,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )
+
+    assignments: Mapped[list["AgentRoleAssignment"]] = relationship(
+        back_populates="agent",
+        order_by="AgentRoleAssignment.assigned_at, AgentRoleAssignment.id",
+    )
+
+
+class AgentRole(Base):
+    __tablename__ = "agent_roles"
+    __table_args__ = (
+        UniqueConstraint("role_key", "version", name="uq_agent_roles_key_version"),
+        CheckConstraint("length(role_key) > 0", name="ck_agent_roles_key_not_empty"),
+        CheckConstraint("version > 0", name="ck_agent_roles_version_positive"),
+        CheckConstraint("length(title) > 0", name="ck_agent_roles_title_not_empty"),
+        CheckConstraint("length(description) > 0", name="ck_agent_roles_description_not_empty"),
+        CheckConstraint(
+            "anima_jsonb_string_array(responsibilities)",
+            name="ck_agent_roles_responsibilities_strings",
+        ),
+        CheckConstraint(
+            "anima_jsonb_string_array(constraints)",
+            name="ck_agent_roles_constraints_strings",
+        ),
+        Index("ix_agent_roles_role_key", "role_key"),
+        Index("ix_agent_roles_status", "status"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    role_key: Mapped[str] = mapped_column(String(80), nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    responsibilities: Mapped[list] = mapped_column(JSONB, nullable=False)
+    constraints: Mapped[list] = mapped_column(JSONB, nullable=False)
+    status: Mapped[RoleStatus] = mapped_column(
+        Enum(
+            RoleStatus,
+            name="agent_role_status",
+            native_enum=True,
+            values_callable=_enum_values,
+        ),
+        nullable=False,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+
+    assignments: Mapped[list["AgentRoleAssignment"]] = relationship(
+        back_populates="role",
+        order_by="AgentRoleAssignment.assigned_at, AgentRoleAssignment.id",
+    )
+
+
+class AgentRoleAssignment(Base):
+    __tablename__ = "agent_role_assignments"
+    __table_args__ = (
+        CheckConstraint(
+            "assigned_by_id IS NULL OR length(assigned_by_id) > 0",
+            name="ck_agent_role_assignments_actor_id_not_empty",
+        ),
+        CheckConstraint(
+            "revoked_at IS NULL OR revoked_at >= assigned_at",
+            name="ck_agent_role_assignments_revoked_after_assigned",
+        ),
+        Index("ix_agent_role_assignments_agent_id", "agent_id"),
+        Index("ix_agent_role_assignments_role_id", "role_id"),
+        Index(
+            "uq_agent_role_assignments_active",
+            "agent_id",
+            "role_id",
+            unique=True,
+            postgresql_where=text("revoked_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    agent_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("agents.id", name="fk_agent_role_assignments_agent_id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    role_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey(
+            "agent_roles.id",
+            name="fk_agent_role_assignments_role_id",
+            ondelete="RESTRICT",
+        ),
+        nullable=False,
+    )
+    assigned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    assigned_by_type: Mapped[ActorType] = mapped_column(
+        Enum(
+            ActorType,
+            name="event_actor_type",
+            native_enum=True,
+            values_callable=_enum_values,
+            create_type=False,
+        ),
+        nullable=False,
+    )
+    assigned_by_id: Mapped[str | None] = mapped_column(String(200), nullable=True)
+
+    agent: Mapped[Agent] = relationship(back_populates="assignments")
+    role: Mapped[AgentRole] = relationship(back_populates="assignments")

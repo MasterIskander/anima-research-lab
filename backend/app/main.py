@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 
+from app.api.routes.agents import router as agents_router
 from app.api.routes.claims import claims_router, evidence_router
 from app.api.routes.events import router as events_router
 from app.api.routes.health import router as health_router
@@ -31,3 +32,4 @@ app.include_router(claims_router)
 app.include_router(evidence_router)
 app.include_router(events_router)
 app.include_router(runs_router)
+app.include_router(agents_router)
