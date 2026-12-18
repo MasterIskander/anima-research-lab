@@ -12,6 +12,7 @@ import {
   getLaboratoryStatus,
   getProgrammes,
   getQuestions,
+  getRuns,
 } from "@/lib/api";
 import { featuredProgramme } from "@/lib/registry";
 
@@ -20,7 +21,7 @@ export const metadata: Metadata = {
 };
 
 export default async function OverviewPage() {
-  const [status, programmes, questions, hypotheses, claims, evidence, eventCount] =
+  const [status, programmes, questions, hypotheses, claims, evidence, eventCount, runs] =
     await Promise.all([
       getLaboratoryStatus(),
       getProgrammes(),
@@ -29,6 +30,7 @@ export default async function OverviewPage() {
       getClaims(),
       getEvidenceRecords(),
       getEventCount(),
+      getRuns(),
     ]);
   const programme = programmes.ok ? featuredProgramme(programmes.items) : null;
 
@@ -54,6 +56,7 @@ export default async function OverviewPage() {
         claimCount={claims.ok ? claims.items.length : null}
         evidenceCount={evidence.ok ? evidence.items.length : null}
         eventCount={eventCount}
+        runCount={runs.ok ? runs.items.length : null}
       />
       <Principles />
     </div>

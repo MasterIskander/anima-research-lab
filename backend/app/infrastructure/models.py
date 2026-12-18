@@ -19,6 +19,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.domain.events import ActorType
+from app.domain.runs import RunStatus
 from app.domain.registry import (
     ClaimEvidenceRelation,
     ClaimStatus,
@@ -180,6 +181,7 @@ class ResearchQuestion(Base):
     project: Mapped[ResearchProject] = relationship(back_populates="questions")
     hypotheses: Mapped[list["ResearchHypothesis"]] = relationship(back_populates="question")
     claims: Mapped[list["ResearchClaim"]] = relationship(back_populates="question")
+    runs: Mapped[list["ResearchRun"]] = relationship(back_populates="question")
 
 
 class ResearchHypothesis(Base):
@@ -466,3 +468,93 @@ class ResearchEvent(Base):
         nullable=False,
         server_default=text("'{}'::jsonb"),
     )
+
+
+class ResearchRun(Base):
+    __tablename__ = "research_runs"
+    __table_args__ = (
+        CheckConstraint("length(title) > 0", name="ck_research_runs_title_not_empty"),
+        CheckConstraint("length(objective) > 0", name="ck_research_runs_objective_not_empty"),
+        CheckConstraint(
+            "created_by_id IS NULL OR length(created_by_id) > 0",
+            name="ck_research_runs_created_by_id_not_empty",
+        ),
+        CheckConstraint(
+            "failure_reason IS NULL OR length(failure_reason) > 0",
+            name="ck_research_runs_failure_reason_not_empty",
+        ),
+        CheckConstraint(
+            "proposed_plan IS NULL OR jsonb_typeof(proposed_plan) = 'object'",
+            name="ck_research_runs_proposed_plan_object",
+        ),
+        CheckConstraint(
+            "approved_plan IS NULL OR jsonb_typeof(approved_plan) = 'object'",
+            name="ck_research_runs_approved_plan_object",
+        ),
+        CheckConstraint(
+            "result_summary IS NULL OR jsonb_typeof(result_summary) = 'object'",
+            name="ck_research_runs_result_summary_object",
+        ),
+        CheckConstraint(
+            "execution_metadata IS NULL OR jsonb_typeof(execution_metadata) = 'object'",
+            name="ck_research_runs_execution_metadata_object",
+        ),
+        Index("ix_research_runs_question_id", "question_id"),
+        Index("ix_research_runs_status", "status"),
+        Index("ix_research_runs_created_at", "created_at"),
+        Index("ix_research_runs_correlation_id", "correlation_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    question_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey(
+            "research_questions.id",
+            name="fk_research_runs_question_id",
+            ondelete="RESTRICT",
+        ),
+        nullable=False,
+    )
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    objective: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[RunStatus] = mapped_column(
+        Enum(
+            RunStatus,
+            name="research_run_status",
+            native_enum=True,
+            values_callable=_enum_values,
+        ),
+        nullable=False,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_by_type: Mapped[ActorType] = mapped_column(
+        Enum(
+            ActorType,
+            name="event_actor_type",
+            native_enum=True,
+            values_callable=_enum_values,
+            create_type=False,
+        ),
+        nullable=False,
+    )
+    created_by_id: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    correlation_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    failure_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    proposed_plan: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    approved_plan: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    result_summary: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    execution_metadata: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+
+    question: Mapped[ResearchQuestion] = relationship(back_populates="runs")

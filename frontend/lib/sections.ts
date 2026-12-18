@@ -27,7 +27,7 @@ export const registers = [
   {
     slug: "runs",
     label: "Research Runs",
-    statement: "No research runs yet.",
+    statement: "The workflow engine is available, but no research runs have been created.",
   },
   {
     slug: "agents",

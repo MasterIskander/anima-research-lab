@@ -36,7 +36,7 @@ ANIMA must distinguish phenomenal consciousness, access consciousness, metacogni
 
 ## Current status
 
-Foundation v0.1 records programmes, projects, questions, hypotheses, claims, evidence, and an append-only research event ledger. The ledger starts empty. ANIMA does not invent events for records that already exist.
+Foundation v0.1 records programmes, projects, questions, hypotheses, claims, evidence, an append-only research event ledger, and research runs. The ledger and the run register start empty. ANIMA does not invent events or runs for records that already exist.
 
 ## Research event ledger
 
@@ -45,6 +45,14 @@ An event records what happened, when it was claimed to happen, when PostgreSQL s
 `occurred_at` is the claimed time. `recorded_at` is the database time. Event names look like `research.claim.registered`. One source of activity can relate to different subjects without rewriting an earlier event. The Observatory reads this ledger. It does not fill it.
 
 Server-Sent Events, when they are added, can announce new records. They are not the ledger.
+
+## Research runs
+
+A research run is one attempt to investigate a question. The status is a workflow position: `created`, `plan_proposed`, `plan_approved`, `running`, `critique`, `synthesis`, `review_required`, and `completed`. A non-terminal run may instead become `failed` or `cancelled`. A running run may become `budget_exhausted`. Those four states are terminal.
+
+The application service is the only way to change a status. It locks the row, checks the transition, writes the new state, and appends a ledger event. The caller commits both or rolls both back. Workflow status does not say whether the question has been answered.
+
+No research runs are seeded. The public API does not create, update, or delete runs.
 
 ## Documentation
 

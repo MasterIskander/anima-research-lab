@@ -9,6 +9,7 @@ from app.api.routes.registry import (
     projects_router,
     questions_router,
 )
+from app.api.routes.runs import router as runs_router
 from app.core.config import settings
 from app.core.logging import configure_logging
 
@@ -29,3 +30,4 @@ app.include_router(hypotheses_router)
 app.include_router(claims_router)
 app.include_router(evidence_router)
 app.include_router(events_router)
+app.include_router(runs_router)

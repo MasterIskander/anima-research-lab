@@ -70,7 +70,19 @@ An event type is a string of the form `domain.entity.action`, such as `research.
 
 `payload` is a JSON object. `{}` is valid and means no extra structured information was recorded. Key names are normalized to lowercase letters and digits. A key is rejected when the normalized name contains a forbidden token, including `apikey`, `password`, `secret`, `credential`, `systemprompt`, `chainofthought`, and `internalreasoning`. The check walks nested objects and arrays. It does not scan the text of string values. The same rule redacts keys in the Observatory. This is key-name filtering, not a general content inspection. The service does not invent missing payload fields.
 
-Migration `0005_research_event_ledger` creates the empty ledger and does not copy existing programmes, projects, questions, hypotheses, claims, or evidence into it. Migration `0006_event_causation_not_self` adds the self-causation check. It is a follow-up because `0005` was already applied on the local development database. After both revisions the ledger stays empty until some later operation records an event. This version does not record registry changes automatically.
+Migration `0005_research_event_ledger` creates the empty ledger and does not copy existing programmes, projects, questions, hypotheses, claims, or evidence into it. Migration `0006_event_causation_not_self` adds the self-causation check. It is a follow-up because `0005` was already applied on the local development database. After both revisions the ledger stays empty until some later operation records an event. This version does not record ordinary registry edits automatically. Creating a research run and moving it through the workflow does append an event, in the same transaction as the run change.
+
+## Research runs
+
+`research_runs` belongs to one research question. Deleting that question is restricted. The table starts empty.
+
+Status moves only through `create_run` and `transition_run`. Neither method commits. A second transaction that finds the row locked waits, then sees the committed status and must pass the same rules. `SELECT FOR UPDATE` is the concurrency control. There is no public write route.
+
+Forward path: `created`, `plan_proposed`, `plan_approved`, `running`, `critique`, `synthesis`, `review_required`, `completed`. `failed` and `cancelled` are available from every non-terminal state. `budget_exhausted` is available only from `running`. Terminal states stop.
+
+Approving a plan requires a non-empty approved plan. Starting requires that approved plan to already be stored. Completing requires a non-empty result summary and a human reviewer with an id. The review decision is one of `approved`, `rejected`, or `inconclusive`. It records the reviewer's judgement of the run's output. It does not change hypotheses, claims, or evidence, and it does not mean the question has been settled. `completed` means the procedure finished. Plans and summaries are JSON objects. Restricted key names are rejected. String values are not scanned. The completion event stores the previous status, the new status, the decision, and the reviewer id. It does not copy the plan text.
+
+`started_at` records the supplied time of the transition into `running`. `completed_at` records the supplied time of a terminal transition. The service does not substitute the database clock for a missing time.
 
 ## Registry API
 
@@ -97,6 +109,10 @@ Migration `0005_research_event_ledger` creates the empty ledger and does not cop
 | GET | `/api/v1/events` | List research events |
 | GET | `/api/v1/events/{event_id}` | Read one research event |
 | GET | `/api/v1/events/{event_id}/caused-events` | List events caused by one event |
+| GET | `/api/v1/runs` | List research runs |
+| GET | `/api/v1/runs/{run_id}` | Read one research run |
+| GET | `/api/v1/questions/{question_id}/runs` | List runs for a question |
+| GET | `/api/v1/runs/{run_id}/events` | List events for a run |
 
 `GET /api/v1/questions` accepts optional `project_id` and `status` query parameters.
 
@@ -113,5 +129,7 @@ Migration `0005_research_event_ledger` creates the empty ledger and does not cop
 `GET /api/v1/claims/{claim_id}/evidence` and `GET /api/v1/evidence/{evidence_id}/claims` accept optional `relation`, `limit`, and `offset`. An unknown claim or evidence record returns 404.
 
 `GET /api/v1/events/count` accepts the same filters except `limit` and `offset`: `event_type`, `actor_type`, `actor_id`, `subject_type`, `subject_id`, `correlation_id`, `since`, and `until`. The response is `{"count": N}` from SQL `COUNT(*)`. A passed `limit` does not change that count. `GET /api/v1/events` accepts those filters plus optional `limit` (1–100) and `offset`. `since` and `until` are inclusive bounds on `occurred_at` and must include a timezone. `until` earlier than `since` returns 422. An unknown event id returns 404. A filter that matches nothing returns an empty list or a count of zero. List results are ordered by `recorded_at` descending, then `id` ascending. `GET /api/v1/events/{event_id}/caused-events` uses the same limit, offset, and ordering for events whose `causation_id` is that event.
+
+`GET /api/v1/runs` accepts optional `question_id`, `status`, `limit` (1–100), and `offset`. Results are ordered by `created_at`, then `id`. `status` is the workflow state only. An unknown question id on this collection returns an empty list. `GET /api/v1/questions/{question_id}/runs` returns 404 when the question does not exist. `GET /api/v1/runs/{run_id}` and `GET /api/v1/runs/{run_id}/events` return 404 when the run does not exist.
 
 Interactive schemas are served at `/docs`.

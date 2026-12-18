@@ -79,3 +79,13 @@ The ledger is append-only in application code and in PostgreSQL. Event types use
 Payloads are structured JSON objects. Key names are filtered after normalization, including names that contain a forbidden token. The filter does not read string values and is not a content-inspection system. Empty payloads stay empty. Existing registry rows are not backfilled with invented events. The Observatory counts rows with SQL `COUNT(*)` rather than with the length of a page.
 
 Server-Sent Events may later notify clients that an event exists. The persisted row remains the source of truth.
+
+## ADR-011 — Research run workflow
+
+**Status:** Accepted.
+
+A research run is one registered attempt to investigate a question. Its status is a workflow state, not a scientific conclusion. `completed` means the procedure finished, including when the reviewer rejects or cannot settle the output.
+
+Transitions are allowed only by the application state machine. Any non-terminal state may fail or be cancelled. Only a running run may become budget-exhausted. Terminal states do not continue.
+
+The service locks the row with `SELECT FOR UPDATE`, updates the run, and appends a research event in the same transaction. The caller commits. There is no public mutation route. Plans, summaries, and event payloads reject restricted key names and do not store hidden reasoning.

@@ -9,6 +9,7 @@ import { ClaimRegister } from "@/components/dashboard/ClaimRegister";
 import { EvidenceRegister } from "@/components/dashboard/EvidenceRegister";
 import { HypothesisRegister } from "@/components/dashboard/HypothesisRegister";
 import { QuestionRegister } from "@/components/dashboard/QuestionRegister";
+import { RunRegister } from "@/components/dashboard/RunRegister";
 import { registers } from "@/lib/sections";
 
 type SectionParams = {
@@ -66,6 +67,11 @@ export default async function RegisterPage({ params, searchParams }: SectionPara
 
   if (register.slug === "evidence") {
     return <EvidenceRegister />;
+  }
+
+  if (register.slug === "runs") {
+    const page = Array.isArray(query.page) ? query.page[0] : query.page;
+    return <RunRegister pageParam={page} />;
   }
 
   if (register.slug === "events") {

@@ -33,6 +33,7 @@ import {
   parseEventList,
   type ResearchEvent,
 } from "@/lib/events";
+import { parseRunList, type ResearchRun } from "@/lib/runs";
 import type { LaboratoryStatus } from "@/lib/types";
 
 // Compose service DNS. Set ANIMA_INTERNAL_API_URL when the API is not named `backend`.
@@ -352,6 +353,69 @@ export const getCausedEvents = cache(
       `/api/v1/events/${eventId}/caused-events?limit=100`,
       MAX_REGISTRY_CHARS,
     );
+    if (!upstream?.ok) {
+      return { ok: false };
+    }
+    return parseEventList(upstream.body);
+  },
+);
+
+export const getRuns = cache(
+  async (limit?: number, offset?: number): Promise<RegistryResult<ResearchRun>> => {
+    await connection();
+    const params = new URLSearchParams();
+    if (limit !== undefined) {
+      params.set("limit", String(limit));
+    }
+    if (offset !== undefined && offset > 0) {
+      params.set("offset", String(offset));
+    }
+    const query = params.toString();
+    const upstream = await fetchUpstream(
+      query ? `/api/v1/runs?${query}` : "/api/v1/runs",
+      MAX_REGISTRY_CHARS,
+    );
+    if (!upstream?.ok) {
+      return { ok: false };
+    }
+    return parseRunList(upstream.body);
+  },
+);
+
+export const getRun = cache(async (runId: string): Promise<RecordResult<ResearchRun>> => {
+  await connection();
+  const upstream = await fetchUpstream(`/api/v1/runs/${runId}`, MAX_REGISTRY_CHARS);
+  if (!upstream) {
+    return { ok: false, status: null };
+  }
+  if (!upstream.ok) {
+    return { ok: false, status: upstream.status };
+  }
+  const parsed = parseRunList({ items: [upstream.body] });
+  if (!parsed.ok || !parsed.items[0]) {
+    return { ok: false, status: upstream.status };
+  }
+  return { ok: true, record: parsed.items[0] };
+});
+
+export const getQuestionRuns = cache(
+  async (questionId: string): Promise<RegistryResult<ResearchRun>> => {
+    await connection();
+    const upstream = await fetchUpstream(
+      `/api/v1/questions/${questionId}/runs`,
+      MAX_REGISTRY_CHARS,
+    );
+    if (!upstream?.ok) {
+      return { ok: false };
+    }
+    return parseRunList(upstream.body);
+  },
+);
+
+export const getRunEvents = cache(
+  async (runId: string): Promise<RegistryResult<ResearchEvent>> => {
+    await connection();
+    const upstream = await fetchUpstream(`/api/v1/runs/${runId}/events`, MAX_REGISTRY_CHARS);
     if (!upstream?.ok) {
       return { ok: false };
     }

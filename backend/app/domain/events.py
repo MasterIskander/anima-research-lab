@@ -189,6 +189,14 @@ def _payload(value: object) -> dict:
     return parsed
 
 
+def copy_json_object(value: object) -> dict:
+    """Copy a JSON object and reject restricted key names. An empty object is allowed."""
+
+    if value is None:
+        raise EventRecordError("payload must be a JSON object")
+    return _payload(value)
+
+
 def _validate_json(value: object, *, depth: int) -> None:
     if depth > PAYLOAD_MAX_DEPTH:
         raise EventRecordError("payload is too deep")

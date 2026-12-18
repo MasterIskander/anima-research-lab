@@ -77,6 +77,8 @@ BUDGET_EXHAUSTED
 
 Every transition must be validated and recorded as an event.
 
+The persistent machine, its row lock, and its read API are described in section 9. This stage does not execute tasks or call a model provider.
+
 Execution must have explicit limits for tasks, retries, runtime, and provider cost.
 
 Human approval is required before publication and externally consequential actions.
@@ -162,9 +164,32 @@ The payload is a JSON object. It may carry operation metadata, identifiers, a sh
 
 Migration `0005_research_event_ledger` does not backfill events for records that already exist. An empty ledger is the correct state after installation.
 
-Future Server-Sent Events may announce that a new event was recorded. Those notifications are not the audit record. Research runs, agents, and provider calls are not recorded automatically by this ledger.
+Registry changes are not recorded automatically. A research-run transition appends its own event in the same database transaction as the status change. Agents and provider calls are not part of this ledger yet.
 
-## 9. Security boundaries
+Future Server-Sent Events may announce that a new event was recorded. Those notifications are not the audit record.
+
+## 9. Research runs
+
+A research run is one registered attempt to investigate a research question. Its status is a workflow state. It is not evidence, and it is not a verdict on the question.
+
+The allowed forward path is `created` → `plan_proposed` → `plan_approved` → `running` → `critique` → `synthesis` → `review_required` → `completed`. Any non-terminal state may move to `failed` or `cancelled`. Only `running` may move to `budget_exhausted`. `completed`, `failed`, `cancelled`, and `budget_exhausted` are terminal. `completed` means the procedure finished. It does not establish that a hypothesis or claim is true.
+
+Completion requires a human reviewer with an id and one review decision: `approved`, `rejected`, or `inconclusive`. That decision is about the run's output. It does not alter hypotheses, claims, or evidence. The completion event records the two statuses, the decision, and the reviewer id. It does not copy the plan.
+
+The transition service checks the current row with `SELECT FOR UPDATE`, validates the requested step, updates the run, and appends a research event. It does not commit. The caller owns the transaction, so a rollback removes both the status change and the event. There is no public route that mutates a run.
+
+`started_at` is the caller-supplied time of the transition into `running`. `completed_at` is the caller-supplied time of the transition into a terminal state. Missing times are not filled in by the clock.
+
+Migration `0007_research_runs` creates the table empty.
+
+Read routes:
+
+- `GET /api/v1/runs`
+- `GET /api/v1/runs/{run_id}`
+- `GET /api/v1/questions/{question_id}/runs`
+- `GET /api/v1/runs/{run_id}/events`
+
+## 10. Security boundaries
 
 All user input, retrieved documents, external sources, and model outputs are untrusted.
 
@@ -172,7 +197,7 @@ Foundation must not execute arbitrary model-generated code or shell commands.
 
 Public-safe events must be filtered before delivery. Private prompts, credentials, personal data, and hidden reasoning are never public observatory content.
 
-## 10. Deployment
+## 11. Deployment
 
 Development is local-first and environment-driven.
 
