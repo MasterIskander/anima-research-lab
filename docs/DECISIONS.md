@@ -141,3 +141,13 @@ Preparation, human approval, execution, and human review are separate commands. 
 MockProvider may return a fixture when the step input names this scenario id and version. That fixture is deterministic, role-specific, marked as simulation, and without sources. Sharing one provider and one scenario version is not statistical independence. The cycle does not create hypotheses, claims, or evidence, and the backend does not start it on its own. One backend process remains a condition of the runtime, not an optional deployment note.
 
 The demonstration shows the research mechanism: two positions, critique, a synthesis that keeps the disagreement, and a human decision. It does not show agents independently obtaining new scientific knowledge. A later experiment with models that were not given these fixtures is a different check.
+
+## ADR-016 — Research provenance
+
+**Status:** Accepted.
+
+A reader must be able to see where a conclusion was recorded, even when the conclusion remains disputed. Provenance is assembled on read from the question, the plan, the runtime steps, the result summary, and the completion event. It is not a second copy of those records, and reading it does not change them.
+
+The report keeps these kinds apart: source data, scenario assumption, agent argument, interpretation, critique, human decision, and unclassified. A fixture or a planned position is not empirical data. An explicit empty source list is stated as no external sources. A missing or malformed list is not treated as an empty list. A link is shown only when a stored field contains it. Matching conclusion text is not a synthesis reference. The conclusion is linked to synthesis only when the summary names exactly one synthesizer step and that step is the synthesizer shown in the report. A synthesizer finding without a step id leaves the reference unestablished. A prior-step id is used only when that step is in the same run and has a lower sequence. Scenario assumptions come from the approved plan. A proposed plan is not treated as the plan that was executed. If the records do not say which position an argument supports, or which argument a counterargument targets, the report says that link is not established. A stored reviewer id is not a verified identity.
+
+The chain does not make the conclusion true. It also does not expose system instructions or hidden reasoning.

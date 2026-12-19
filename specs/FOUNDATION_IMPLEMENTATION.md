@@ -133,9 +133,10 @@ The Observatory reads those APIs. The research runtime and the first PROJECT SEN
 | FND-012 | Provider abstraction and MockProvider | Done |
 | FND-013 | Research runtime and task orchestration | Done |
 | FND-014 | Multi-agent research demonstration | Done |
-| FND-015 | Observatory live updates | Next |
-| FND-016 | Reports and reproducibility | Planned |
-| FND-017 | End-to-end verification | Planned |
+| FND-015 | Research provenance | Done |
+| FND-016 | Observatory live updates | Next |
+| FND-017 | Reports and reproducibility | Planned |
+| FND-018 | End-to-end verification | Planned |
 
 MockProvider follows the agent registry. The laboratory first records who can take part, then which technical system a participant uses.
 
@@ -180,15 +181,19 @@ Done. An internal runtime executes an approved plan through MockProvider: explor
 
 Done. One PROJECT SENTIENCE cycle uses the registered question, four registered agents, mock profiles, and the FND-013 runtime. Versioned fixtures give the roles different simulated results and keep the critic's objection in the summary. The Observatory reads that stored cycle at `/demonstration`. Preparation, approval, execution, and review are separate commands. Nothing in the cycle is a measurement or a finding, and the backend does not start it automatically. The cycle shows the research mechanism. It does not show agents discovering new scientific knowledge, because the replies are fixed fixtures.
 
-### FND-015 — Observatory Live Updates
+### FND-015 — Research Provenance
+
+Done. A read-only report traces one run from the question and the recorded positions through the stored arguments, critique, synthesis, conclusion, and human decision. Source data, scenario assumptions, agent statements, interpretations, critique, and the human decision stay distinct. A link that the records do not contain is marked not established. The report does not create evidence or change the run. A provenance chain is not a finding.
+
+### FND-016 — Observatory Live Updates
 
 Server-Sent Events for public-safe progress notifications. Persisted research events remain the audit record. The stream is not the ledger.
 
-### FND-016 — Reports and Reproducibility
+### FND-017 — Reports and Reproducibility
 
-Versioned reports that cite claims, evidence, uncertainties, and limitations. Report status is not a truth score. Human review stays explicit. Publication credit is not assigned by this stage unless a separate authorship decision says so.
+Versioned reports that cite claims, evidence, uncertainties, limitations, and the provenance of a conclusion. Report status is not a truth score. Human review stays explicit. Publication credit is not assigned by this stage unless a separate authorship decision says so.
 
-### FND-017 — End-to-end verification
+### FND-018 — End-to-end verification
 
 A clean checkout can start PostgreSQL, the API, and the frontend; apply migrations; read the seeded programme, project, and question; and, using only persisted data and MockProvider, inspect a deterministic run, its events, and its report. No paid model API is required.
 

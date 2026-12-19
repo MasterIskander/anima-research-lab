@@ -38,6 +38,7 @@ import { parseModelProfileList, type ModelProfile } from "@/lib/profiles";
 import { parseRunList, type ResearchRun } from "@/lib/runs";
 import { parseRunStepList, type RunStep } from "@/lib/steps";
 import { parseDemonstration, type DemonstrationRecord } from "@/lib/demonstration";
+import { parseProvenance, type ProvenanceReport } from "@/lib/provenance";
 import type { LaboratoryStatus } from "@/lib/types";
 
 // Compose service DNS. Set ANIMA_INTERNAL_API_URL when the API is not named `backend`.
@@ -426,6 +427,22 @@ export const getDemonstration = cache(async (): Promise<RecordResult<Demonstrati
     return { ok: false, status: upstream.status };
   }
   const record = parseDemonstration(upstream.body);
+  if (!record) {
+    return { ok: false, status: upstream.status };
+  }
+  return { ok: true, record };
+});
+
+export const getProvenance = cache(async (runId: string): Promise<RecordResult<ProvenanceReport>> => {
+  await connection();
+  const upstream = await fetchUpstream(`/api/v1/runs/${runId}/provenance`, MAX_REGISTRY_CHARS);
+  if (!upstream) {
+    return { ok: false, status: null };
+  }
+  if (!upstream.ok) {
+    return { ok: false, status: upstream.status };
+  }
+  const record = parseProvenance(upstream.body);
   if (!record) {
     return { ok: false, status: upstream.status };
   }

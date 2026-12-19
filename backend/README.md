@@ -137,6 +137,8 @@ python -m app.demo review --actor-id ada --decision inconclusive
 
 MockProvider returns the version 1 fixture only when the step input names this scenario. The fixture marks `simulation: true`, leaves `source_references` empty, and gives each role a different result. The synthesizer keeps the critic's counterargument verbatim. No hypotheses, claims, or evidence are created. `GET /api/v1/demonstration` reads the registered question and any run already stored for that scenario.
 
+`GET /api/v1/runs/{run_id}/provenance` builds a read-only chain from the stored question, approved plan, steps, result summary, and completion event. Scenario assumptions stay separate from source data. A proposed plan is not treated as the executed plan. A missing source is reported as no external sources. A link the records do not contain is marked not established. The conclusion is linked to synthesis only when the summary names that synthesizer step. A prior step must belong to the same run and have a lower sequence. Reading the report does not change the run.
+
 ## Registry API
 
 | Method | Path | Purpose |
@@ -169,6 +171,7 @@ MockProvider returns the version 1 fixture only when the step input names this s
 | GET | `/api/v1/runs/{run_id}/steps` | List execution steps for a run |
 | GET | `/api/v1/steps/{step_id}` | Read one execution step |
 | GET | `/api/v1/demonstration` | Read the PROJECT SENTIENCE demonstration |
+| GET | `/api/v1/runs/{run_id}/provenance` | Read the provenance of one research run |
 | GET | `/api/v1/agents` | List research agents |
 | GET | `/api/v1/agents/{agent_id}` | Read one research agent |
 | GET | `/api/v1/agents/{agent_id}/roles` | Read one agent with role assignments |

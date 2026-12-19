@@ -1,7 +1,16 @@
+import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { getDemonstration, getRunEvents, getRunSteps } from "@/lib/api";
+import { getDemonstration, getProvenance, getRunEvents, getRunSteps } from "@/lib/api";
+import {
+  linkStatusLabel,
+  provenanceKindLabel,
+  provenanceLoadErrorText,
+  sourceStatusLabel,
+  type ProvenanceReport,
+  type ProvenanceStatement,
+} from "@/lib/provenance";
 import {
   demonstrationLoadErrorText,
   demonstrationPhase,
@@ -35,6 +44,7 @@ export default async function DemonstrationPage() {
 
   const demonstration = loaded.record;
   const phase = demonstrationPhase(demonstration.run?.status ?? null);
+  const provenance = demonstration.run ? await getProvenance(demonstration.run.id) : null;
   const steps = demonstration.run ? await getRunSteps(demonstration.run.id) : { ok: true as const, items: [] };
   const events = demonstration.run
     ? await getRunEvents(demonstration.run.id, 100)
@@ -167,6 +177,8 @@ export default async function DemonstrationPage() {
         ) : null}
       </section>
 
+      <ProvenanceSection report={provenance} prepared={demonstration.run !== null} />
+
       <section aria-label="Audit trail" className="border border-line bg-surface px-5 py-5">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <h2 className="font-mono text-[10px] uppercase tracking-[0.16em] text-quiet">
@@ -203,6 +215,188 @@ export default async function DemonstrationPage() {
         )}
       </section>
     </div>
+  );
+}
+
+function ProvenanceSection({
+  report,
+  prepared,
+}: {
+  report: { ok: true; record: ProvenanceReport } | { ok: false; status: number | null } | null;
+  prepared: boolean;
+}) {
+  return (
+    <section aria-label="Research provenance" className="border border-line bg-surface px-5 py-5">
+      <h2 className="font-mono text-[10px] uppercase tracking-[0.16em] text-quiet">
+        Research provenance
+      </h2>
+      {!prepared ? (
+        <p className="mt-4 text-sm leading-6 text-muted">
+          Provenance is available after a demonstration run is stored.
+        </p>
+      ) : report === null || !report.ok ? (
+        <p className="mt-4 text-sm leading-6 text-muted">{provenanceLoadErrorText}</p>
+      ) : (
+        <ProvenanceChain report={report.record} />
+      )}
+    </section>
+  );
+}
+
+function ProvenanceChain({ report }: { report: ProvenanceReport }) {
+  return (
+    <div className="mt-4 flex flex-col gap-5">
+      <p className="text-sm leading-6 text-muted">{report.notice}</p>
+      <ProvenanceBlock title="1. Research question" kind="recorded">
+        <p className="text-sm leading-6 text-foreground">{report.question.title}</p>
+      </ProvenanceBlock>
+      <ProvenanceBlock title="2. Competing positions" kind={provenanceKindLabel.SCENARIO_ASSUMPTION}>
+        {report.positions.length === 0 ? (
+          <p className="text-sm leading-6 text-muted">Not established</p>
+        ) : (
+          report.positions.map((position) => (
+            <p key={position.id} className="text-sm leading-6 text-foreground">
+              {position.title}. {position.statement} Limit: {position.limit}
+              {position.scenario_version ? ` Scenario v${position.scenario_version}.` : ""}
+            </p>
+          ))
+        )}
+      </ProvenanceBlock>
+      <ProvenanceBlock title="3. Supporting arguments" kind="Arguments and interpretations">
+        <p className="text-sm leading-6 text-muted">
+          Sources: {sourceStatusLabel(report.sources.status)}
+        </p>
+        {report.arguments.length === 0 ? (
+          <p className="mt-2 text-sm leading-6 text-muted">Not established</p>
+        ) : (
+          report.arguments.map((item) => <Statement key={item.id} item={item} />)
+        )}
+      </ProvenanceBlock>
+      <ProvenanceBlock title="4. Critical review" kind={provenanceKindLabel.CRITIQUE}>
+        {report.critique.length === 0 ? (
+          <p className="text-sm leading-6 text-muted">Not established</p>
+        ) : (
+          report.critique.map((item) => <Statement key={item.id} item={item} />)
+        )}
+      </ProvenanceBlock>
+      <ProvenanceBlock title="5. Synthesis" kind={provenanceKindLabel.INTERPRETATION}>
+        {report.synthesis ? (
+          <>
+            <p className="text-sm leading-6 text-foreground">{report.synthesis.text}</p>
+            <OriginLine origin={report.synthesis.origin} />
+            <p className="mt-2 text-sm leading-6 text-muted">
+              Earlier steps received: {linkStatusLabel(report.synthesis.based_on_status)}
+              {report.synthesis.based_on_step_ids.length > 0
+                ? ` · ${report.synthesis.based_on_step_ids.join(", ")}`
+                : ""}
+            </p>
+          </>
+        ) : (
+          <p className="text-sm leading-6 text-muted">Not established</p>
+        )}
+      </ProvenanceBlock>
+      <ProvenanceBlock title="6. Final conclusion" kind={provenanceKindLabel.INTERPRETATION}>
+        {report.conclusion ? (
+          <>
+            <p className="text-sm leading-6 text-foreground">{report.conclusion.text}</p>
+            <p className="mt-2 text-sm leading-6 text-muted">
+              Linked to synthesis: {linkStatusLabel(report.conclusion.synthesis_status)}
+              {report.conclusion.synthesis_reason ? ` · ${report.conclusion.synthesis_reason}` : ""}.
+              Sources: {sourceStatusLabel(report.conclusion.source_status)}.
+            </p>
+            {report.conclusion.counterarguments.map((item) => (
+              <p key={item.text} className="mt-2 text-sm leading-6 text-foreground">
+                Kept counterargument: {item.text}
+              </p>
+            ))}
+          </>
+        ) : (
+          <p className="text-sm leading-6 text-muted">Not established</p>
+        )}
+      </ProvenanceBlock>
+      {report.unclassified.length > 0 ? (
+        <ProvenanceBlock title="Unclassified statements" kind={provenanceKindLabel.UNCLASSIFIED}>
+          {report.unclassified.map((item) => (
+            <Statement key={item.id} item={item} />
+          ))}
+        </ProvenanceBlock>
+      ) : null}
+      <ProvenanceBlock title="7. Human decision" kind={provenanceKindLabel.HUMAN_DECISION}>
+        {report.human_decision ? (
+          <p className="text-sm leading-6 text-foreground">
+            {report.human_decision.decision}
+            {report.human_decision.reviewer_id
+              ? ` · stored actor id ${report.human_decision.reviewer_id}`
+              : ""}
+            {` · ${linkStatusLabel(report.human_decision.status)}`}. The actor id is not a verified
+            identity. This decision does not establish the question.
+          </p>
+        ) : (
+          <p className="text-sm leading-6 text-muted">Not established</p>
+        )}
+      </ProvenanceBlock>
+      {report.gaps.length > 0 ? (
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-quiet">
+            Missing or unestablished links
+          </p>
+          <ul className="mt-2 flex flex-col gap-1">
+            {report.gaps.map((gap) => (
+              <li key={gap} className="text-sm leading-6 text-muted">
+                {gap}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function ProvenanceBlock({
+  title,
+  kind,
+  children,
+}: {
+  title: string;
+  kind: string;
+  children: ReactNode;
+}) {
+  return (
+    <div>
+      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-quiet">{title}</p>
+      <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.14em] text-caution">{kind}</p>
+      <div className="mt-2 flex flex-col gap-3">{children}</div>
+    </div>
+  );
+}
+
+function Statement({ item }: { item: ProvenanceStatement }) {
+  return (
+    <div>
+      <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-caution">
+        {provenanceKindLabel[item.kind]}
+      </p>
+      <p className="mt-1 text-sm leading-6 text-foreground">{item.text}</p>
+      <OriginLine origin={item.origin} />
+      <p className="mt-1 text-sm leading-6 text-muted">
+        Positions in the recorded input:{" "}
+        {item.input_position_keys.length > 0 ? item.input_position_keys.join(", ") : "none"}. Support
+        for a position: {linkStatusLabel(item.supports_position_status)}. Earlier steps received:{" "}
+        {linkStatusLabel(item.based_on_status)}. Criticized argument:{" "}
+        {linkStatusLabel(item.target_status)}.
+      </p>
+    </div>
+  );
+}
+
+function OriginLine({ origin }: { origin: ProvenanceStatement["origin"] }) {
+  return (
+    <p className="mt-1 font-mono text-[11px] text-quiet">
+      {origin.agent_name} · {origin.role_key} v{origin.role_version} · step {origin.sequence} ·{" "}
+      {origin.provider_key} · {origin.model_key} · profile v{origin.model_profile_version}
+      {origin.scenario_version ? ` · scenario v${origin.scenario_version}` : ""}
+    </p>
   );
 }
 

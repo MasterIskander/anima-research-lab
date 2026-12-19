@@ -281,7 +281,17 @@ The Observatory page `/demonstration` reads `GET /api/v1/demonstration`, the run
 
 This cycle shows how ANIMA records competing positions, critique, synthesis, and a human decision. It does not show autonomous agents discovering new scientific knowledge. The role replies are scenario fixtures fixed before the run. A retry after the runtime has finished does not start a second run. Two different review decisions cannot both be stored. After completion, the stored step outputs and the critic's counterargument stay as they were written. Each step keeps the agent, role version, profile version, provider, and model that produced it.
 
-## 14. Security boundaries
+## 14. Research provenance
+
+Provenance is a read-only report for one research run. `GET /api/v1/runs/{run_id}/provenance` assembles it from the stored question, plan, steps, result summary, and completion event. It does not add a table, and building the report does not change those records.
+
+The report separates source data, scenario assumptions, agent arguments, interpretations, critique, and the human decision. A position recorded on the plan is a scenario assumption, with the scenario version when the plan stored one. An explorer statement is an agent argument. An analyst or synthesizer statement is an interpretation. A critic counterargument or limitation is critique. The human decision is taken from the stored review and the completion event's reviewer.
+
+A link is marked recorded only when the stored record contains it. The critic's input lists the earlier step ids it received. The run summary names the critic step that supplied a counterargument. The conclusion is linked to the synthesizer only when the summary stores exactly one synthesizer step id and that id is the synthesizer step shown in the report. A synthesizer finding without a step id makes the reference ambiguous. Matching text alone is not a link. A prior-step id is recorded only when that step belongs to the same run and has a lower sequence. Scenario assumptions are read from the approved plan. A proposed plan is not treated as the plan that was executed. If that step id is absent, the report says `No explicit synthesis reference recorded.` Whether an argument supports a particular position is not stored, so that link is not established. An explicit empty source list is `no_external_sources`. A missing list is `not_recorded`. A malformed list is `invalid`. Source objects are reduced to `id`, `title`, `locator`, and `retrieved_at`. An unknown role is `UNCLASSIFIED`, not an agent argument. The stored reviewer id is an actor id. It is not a verified identity.
+
+The demonstration page shows this chain. A longer chain is not a finding. The report does not include system instructions or hidden reasoning.
+
+## 15. Security boundaries
 
 All user input, retrieved documents, external sources, and model outputs are untrusted.
 
@@ -289,7 +299,7 @@ Foundation must not execute arbitrary model-generated code or shell commands.
 
 Public-safe events must be filtered before delivery. Private prompts, credentials, personal data, and hidden reasoning are never public observatory content.
 
-## 15. Deployment
+## 16. Deployment
 
 Development is local-first and environment-driven.
 

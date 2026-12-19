@@ -11,6 +11,7 @@ from app.api.routes.demonstration import router as demonstration_router
 from app.api.routes.events import router as events_router
 from app.api.routes.health import router as health_router
 from app.api.routes.model_profiles import router as model_profiles_router
+from app.api.routes.provenance import router as provenance_router
 from app.api.routes.registry import (
     hypotheses_router,
     programmes_router,
@@ -56,5 +57,6 @@ app.include_router(events_router)
 app.include_router(demonstration_router)
 app.include_router(runs_router)
 app.include_router(steps_router)
+app.include_router(provenance_router)
 app.include_router(agents_router)
 app.include_router(model_profiles_router)

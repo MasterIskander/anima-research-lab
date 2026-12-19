@@ -71,6 +71,8 @@ python -m app.demo review --actor-id ada --decision inconclusive
 
 The replies come from MockProvider scenario version 1. They are deterministic and different by role. They are not a study, not external sources, and not evidence for or against machine consciousness. All four roles share that one simulator, so the critique is not a statistically independent check. The cycle demonstrates how ANIMA handles competing positions. It does not show agents producing new scientific knowledge: the replies are fixed before the run. The Observatory shows the stored cycle at `/demonstration`. Starting the backend does not run the demonstration. The runtime still assumes one backend process.
 
+`GET /api/v1/runs/{run_id}/provenance` reads where each stored statement came from: the question, approved-plan scenario assumptions, agent arguments, interpretations, critique, the conclusion, and the human decision. A proposed plan is not treated as the executed plan. A link the records do not contain is marked not established. The conclusion is linked to synthesis only when the summary names that synthesizer step. An empty source list is reported as no external sources. The report does not change the run and does not make the conclusion true.
+
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
