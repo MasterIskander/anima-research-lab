@@ -6,13 +6,14 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.domain.events import ActorType, EventDraft, EventRecordError, validate_event_input
-from app.infrastructure.models import ResearchEvent
+from app.infrastructure.models import ResearchEvent, ResearchRun
 
 
 def record_event(session: Session, draft: EventDraft) -> ResearchEvent:
     """Append one validated event. This service has no update or delete path."""
 
     validated = validate_event_input(draft)
+    _lock_run_subject(session, validated.subject_type, validated.subject_id)
     if validated.event_id is not None:
         existing = session.get(ResearchEvent, validated.event_id)
         if existing is not None:
@@ -40,6 +41,15 @@ def record_event(session: Session, draft: EventDraft) -> ResearchEvent:
     session.flush()
     session.refresh(event)
     return event
+
+
+def _lock_run_subject(session: Session, subject_type: str, subject_id: uuid.UUID | None) -> None:
+    """Serialize ledger writes for one research run before recorded_at is assigned."""
+
+    if subject_type != "research_run" or subject_id is None:
+        return
+    session.flush()
+    session.scalar(select(ResearchRun.id).where(ResearchRun.id == subject_id).with_for_update())
 
 
 def _apply_event_filters(

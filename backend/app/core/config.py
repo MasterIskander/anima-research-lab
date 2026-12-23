@@ -21,6 +21,7 @@ class Settings(BaseSettings):
         "postgresql+psycopg://anima:change-me-local-only"
         "@localhost:5432/anima"
     )
+    stream_poll_interval_seconds: float = 1.0
 
 
 settings = Settings()

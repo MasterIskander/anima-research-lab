@@ -82,6 +82,7 @@ def create_run(session: Session, draft: RunDraft) -> ResearchRun:
         correlation_id=validated.correlation_id,
     )
     session.add(run)
+    session.flush()
     record_event(session, event)
     return run
 

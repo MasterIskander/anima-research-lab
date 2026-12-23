@@ -11,7 +11,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.api.dependencies import get_session
+from app.api.dependencies import get_session, get_session_factory
 from app.core.config import settings
 from app.main import app
 
@@ -99,6 +99,7 @@ def client(migrated_database: str) -> Iterator[TestClient]:
             db_session.close()
 
     app.dependency_overrides[get_session] = override_session
+    app.dependency_overrides[get_session_factory] = lambda: factory
     try:
         with TestClient(app) as test_client:
             yield test_client

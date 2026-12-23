@@ -44,7 +44,7 @@ An event records what happened, when it was claimed to happen, when PostgreSQL s
 
 `occurred_at` is the claimed time. `recorded_at` is the database time. Event names look like `research.claim.registered`. One source of activity can relate to different subjects without rewriting an earlier event. The Observatory reads this ledger. It does not fill it.
 
-Server-Sent Events, when they are added, can announce new records. They are not the ledger.
+`GET /api/v1/runs/{run_id}/stream` announces ledger rows for one run. The stream is not the ledger. A reconnect continues from the last event id. The Observatory shows recorded events and does not invent agent activity.
 
 ## Research runs
 

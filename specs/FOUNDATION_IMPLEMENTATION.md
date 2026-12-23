@@ -120,7 +120,7 @@ Research events can name any of those objects without a foreign key from `subjec
 
 Seeded records are the PROJECT SENTIENCE programme, one project, one question, and five role definitions. Hypotheses, claims, evidence, events, runs, agents, and model profiles start empty. Tests use the isolated database `anima_test` and do not call a paid model API.
 
-The Observatory reads those APIs. The research runtime and the first PROJECT SENTIENCE demonstration are implemented. Server-Sent Events and reports are not.
+The Observatory reads those APIs. The research runtime, the first PROJECT SENTIENCE demonstration, research provenance, and live run updates are implemented. Reports are not.
 
 ## Remaining stages
 
@@ -134,7 +134,7 @@ The Observatory reads those APIs. The research runtime and the first PROJECT SEN
 | FND-013 | Research runtime and task orchestration | Done |
 | FND-014 | Multi-agent research demonstration | Done |
 | FND-015 | Research provenance | Done |
-| FND-016 | Observatory live updates | Next |
+| FND-016 | Observatory live updates | Done |
 | FND-017 | Reports and reproducibility | Planned |
 | FND-018 | End-to-end verification | Planned |
 
@@ -187,7 +187,7 @@ Done. A read-only report traces one run from the question and the recorded posit
 
 ### FND-016 — Observatory Live Updates
 
-Server-Sent Events for public-safe progress notifications. Persisted research events remain the audit record. The stream is not the ledger.
+Done. `GET /api/v1/runs/{run_id}/stream` notifies the Observatory from the persisted event ledger. The stream is not the ledger. Events are replayed in recorded order, a reconnect continues from the last event id of the same run, and the payload is a public-safe projection. The demonstration page shows recorded status, steps, and events. Connection state is separate from research state. A late REST refresh does not overwrite a newer stream event or a newer REST result.
 
 ### FND-017 — Reports and Reproducibility
 

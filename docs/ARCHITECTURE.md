@@ -291,7 +291,23 @@ A link is marked recorded only when the stored record contains it. The critic's 
 
 The demonstration page shows this chain. A longer chain is not a finding. The report does not include system instructions or hidden reasoning.
 
-## 15. Security boundaries
+## 15. Observatory live updates
+
+Live updates are a read of the event ledger. `GET /api/v1/runs/{run_id}/stream` is Server-Sent Events. It does not add a table, and it does not write events.
+
+The stream first checks that the run exists. An unknown run returns 404. Events are limited to `subject_type = research_run` and the requested id. They are sent in `recorded_at` ascending order, then `id`. The SSE event name is `research_event`. The SSE id is the ledger UUID.
+
+A first connection with no cursor replays the stored events for that run, then waits. `after_event_id` starts after that event. `Last-Event-ID` does the same after a reconnect and takes precedence over `after_event_id`. The cursor must belong to the same run. An unknown or foreign cursor returns 400 before streaming. Events that share a `recorded_at` are ordered by `id` and are not dropped.
+
+Writes of events for one run take `SELECT FOR UPDATE` on that run row before `recorded_at` is assigned. That lock makes commit order follow `recorded_at` order for the run, so a later commit cannot appear behind a cursor the stream has already passed. A transaction that writes events for more than one run must lock those run rows in one stable order, for example by run id. Current write paths lock one run at a time. The code does not yet enforce a global order across runs. Each poll reads the run status before the next event batch. A terminal status closes the stream only after the following event read returns a short batch.
+
+The payload is a projection, not the ledger row. Allowed fields are the event id, type, `occurred_at`, `recorded_at`, actor type, actor id, and, when the stored payload contains them, `step_id`, `sequence`, `phase`, `provider_key`, `model_key`, `profile_version`, `step_count`, a safe reason code, `from_status`, `to_status`, `review_decision`, and `reviewer_id`. Raw payloads, step inputs and outputs, prompts, credentials, and stack traces are omitted.
+
+Polling reads PostgreSQL about once a second, in batches, and closes the session before waiting. A comment heartbeat is sent when no new event is available. It has no event id. When the run is `completed`, `failed`, `cancelled`, or `budget_exhausted`, the stream sends the remaining stored events and ends. `review_required` is not terminal.
+
+The demonstration page loads REST state first, then opens the stream through the Observatory origin. It updates status, steps, and the event list from recorded events, and reloads stored results from REST when a step or run record changes. Each REST refresh carries a generation token. A newer refresh or a new stream event invalidates an older token. The page reads the demonstration, steps, and events responses first, checks that the token is still current, and only then applies status, review, steps, and events together. A late REST response must not replace newer status, review, steps, or events, and it must not apply only part of an outdated result. Connection labels are Connecting, Live, Reconnecting, and Disconnected. Those labels do not change the research status.
+
+## 16. Security boundaries
 
 All user input, retrieved documents, external sources, and model outputs are untrusted.
 
@@ -299,7 +315,7 @@ Foundation must not execute arbitrary model-generated code or shell commands.
 
 Public-safe events must be filtered before delivery. Private prompts, credentials, personal data, and hidden reasoning are never public observatory content.
 
-## 16. Deployment
+## 17. Deployment
 
 Development is local-first and environment-driven.
 

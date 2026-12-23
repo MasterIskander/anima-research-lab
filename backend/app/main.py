@@ -20,6 +20,7 @@ from app.api.routes.registry import (
 )
 from app.api.routes.runs import router as runs_router
 from app.api.routes.steps import router as steps_router
+from app.api.routes.stream import router as stream_router
 from app.core.config import settings
 from app.core.logging import configure_logging
 
@@ -57,6 +58,7 @@ app.include_router(events_router)
 app.include_router(demonstration_router)
 app.include_router(runs_router)
 app.include_router(steps_router)
+app.include_router(stream_router)
 app.include_router(provenance_router)
 app.include_router(agents_router)
 app.include_router(model_profiles_router)
