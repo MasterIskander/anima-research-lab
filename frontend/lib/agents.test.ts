@@ -17,7 +17,9 @@ const agent = {
   display_name: "Ada Observer",
   description: null,
   agent_type: "internal",
+  origin: "laboratory",
   status: "active",
+  default_model_profile: null,
   created_at: "2026-08-02T12:00:00Z",
   updated_at: "2026-08-02T12:00:00Z",
   assignments: [

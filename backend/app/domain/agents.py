@@ -7,6 +7,21 @@ class AgentType(StrEnum):
     EXTERNAL = "external"
 
 
+class AgentOrigin(StrEnum):
+    SYSTEM = "system"
+    LABORATORY = "laboratory"
+
+
+SYSTEM_AGENT_SLUGS = frozenset(
+    {
+        "sentience-explorer",
+        "sentience-analyst",
+        "sentience-critic",
+        "sentience-synthesizer",
+    }
+)
+
+
 class AgentStatus(StrEnum):
     DRAFT = "draft"
     ACTIVE = "active"

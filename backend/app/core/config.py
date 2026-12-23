@@ -22,6 +22,7 @@ class Settings(BaseSettings):
         "@localhost:5432/anima"
     )
     stream_poll_interval_seconds: float = 1.0
+    anima_operator_token: str = ""
 
 
 settings = Settings()

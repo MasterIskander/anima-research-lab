@@ -102,7 +102,7 @@ An assignment pins one agent to one exact role version. Revocation keeps the ass
 
 Registry mutations and their research events commit in the same caller-owned transaction. `research_events.actor_id` remains a string. When the actor is a registered agent, the service writes that agent's UUID as text. The ledger does not gain a foreign key to `agents`. Historical and external actor identifiers stay valid.
 
-The five initial role definitions are catalog data. They are not agents, and the seed does not write events. There is no public mutation route for the registry.
+The five initial role definitions are catalog data. They are not agents, and the seed does not write events. Role definitions still have no public mutation route. Laboratory agents may be created and changed through a protected management API. That protection is an operator token, not researcher authentication and not a user id.
 
 ## ADR-013 — Model profiles and provider adapters
 
@@ -165,3 +165,15 @@ Each notification is a public-safe projection. It may include the event id, type
 The API polls PostgreSQL about once a second and closes the database session between polls. A heartbeat comment keeps the connection open and is not a ledger event. When the run reaches a terminal state, the stream sends any remaining stored events and ends. Foundation still uses one backend process. Redis, a broker, and a separate worker are not part of this stage.
 
 The Observatory loads the current run through REST, then follows the stream. Connection state is separate from research state. Losing the stream does not mean the run stopped. After reconnect, the page restores state from the API and continues from the last event id. A REST refresh applies only while its generation token is still current, and it applies the demonstration, steps, and events together after those responses are read. A late response cannot overwrite a newer stream event or a newer REST result, and it cannot change only part of the page state.
+
+## ADR-018 — User-managed laboratory agents
+
+**Status:** Accepted.
+
+A researcher must be able to register the participants of a later investigation. An agent remains a laboratory identity. A role remains a research function. A model profile remains a technical configuration. Those three records stay separate. Creating an agent does not choose a vendor, and choosing a role does not bind that role to one model.
+
+The existing `agents` table gains `origin`. `system` marks the PROJECT SENTIENCE demonstration agents. `laboratory` marks agents created for later research. System agents cannot be renamed, reassigned, or deactivated through the management API. They are not deleted. A laboratory agent is deactivated rather than removed, so a stored run step keeps the agent id it used.
+
+There is still no user account and no `user_id`. Adding a fake owner would pretend to be access control. Until researcher authentication exists, agent mutations require `ANIMA_OPERATOR_TOKEN`. The browser does not receive that token. The Observatory server adds it only for the exact agent write routes, and only when `Origin` and `Host` match `ANIMA_PUBLIC_ORIGIN`. Reads stay public, as the rest of the current API does. This is laboratory protection for a local deployment, not multi-user authorization. Access to the local interface currently means the ability to manage laboratory agents. A public deployment without researcher authentication and authorization is not allowed. In a later public version the operator token remains an internal secret between the Observatory server and the backend.
+
+A later stage may add an owner or a research space. FND-017 does not invent one.

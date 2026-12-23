@@ -201,7 +201,7 @@ The registry services validate the change, append one research event, and do not
 
 Agent status moves from `draft` to `active` or `archived`, from `active` to `disabled` or `archived`, and from `disabled` back to `active` or on to `archived`. `archived` stops.
 
-There is no public route that creates, updates, or deletes an agent, a role, or an assignment.
+Role definitions and assignments still have no public mutation route. Laboratory agents can be created and changed through a protected management API.
 
 Read routes:
 
@@ -217,6 +217,19 @@ Read routes:
 Migration `0008_agent_registry` creates the three tables and seeds five role definitions at version 1: coordinator, explorer, analyst, critic, and synthesizer. It does not seed agents or assignments. Repeating the seed does not overwrite a definition.
 
 The Observatory reads these routes. It shows an empty agent registry as `No research agents registered yet.` The roles page states that a role definition is not an agent instance.
+
+`agents.origin` is `system` or `laboratory`. The four PROJECT SENTIENCE demonstration agents are `system`. Agents created from `/agents` are `laboratory`. A system agent cannot be changed or deactivated through the management API. A laboratory agent is deactivated, not deleted, so historical steps keep their agent id. Changing a name or role later does not rewrite a stored step.
+
+Management writes require `ANIMA_OPERATOR_TOKEN`. The Next.js proxy adds that header only for the four agent write routes, and only after `Origin` and `Host` match `ANIMA_PUBLIC_ORIGIN`. The browser never receives the token. This is not researcher login, and the agent row has no `user_id`. Docker publishes the Observatory on `127.0.0.1` by default. Anyone who can open that local interface can manage laboratory agents. A public deployment without researcher authentication is not allowed.
+
+Write routes:
+
+- `POST /api/v1/agents`
+- `PATCH /api/v1/agents/{agent_id}`
+- `POST /api/v1/agents/{agent_id}/deactivate`
+- `POST /api/v1/agents/{agent_id}/activate`
+
+Migration `0011_agent_origin` adds the column and marks the demonstration slugs as system agents. It does not seed agents.
 
 ## 11. Model profiles and providers
 

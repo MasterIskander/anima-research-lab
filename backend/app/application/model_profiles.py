@@ -270,6 +270,83 @@ async def invoke_model_profile(session: Session, draft: ProfileInvocation) -> Pr
     return await provider.complete(request)
 
 
+def assign_default_profile(
+    session: Session,
+    *,
+    agent_id: object,
+    profile_id: object,
+    occurred_at: object,
+    actor_type: object,
+    actor_id: object = None,
+    causation_id: object = None,
+) -> AgentModelProfile | None:
+    """Make one active profile the default, or clear the default when profile_id is None."""
+
+    agent = _lock_agent(session, _uuid(agent_id, "agent_id"))
+    _require_configurable_agent(agent)
+    actor_type_value, actor_id_value, occurred = _actor(session, actor_type, actor_id, occurred_at)
+    if profile_id is None:
+        current_id = _active_default_id(session, agent.id)
+        if current_id is None:
+            return None
+        current = _lock_profile(session, current_id)
+        event = _event(
+            event_type="agent.model_profile.status_changed",
+            occurred_at=occurred,
+            actor_type=actor_type_value,
+            actor_id=actor_id_value,
+            subject_id=current.id,
+            causation_id=causation_id,
+            payload={
+                "profile_key": current.profile_key,
+                "version": current.version,
+                "from_status": current.status.value,
+                "to_status": current.status.value,
+                "is_default": False,
+            },
+        )
+        _validate_event(session, event)
+        current.is_default = False
+        record_event(session, event)
+        return current
+    profile = _lock_profile(session, _uuid(profile_id, "profile_id"))
+    if profile.agent_id != agent.id:
+        raise ModelProfileError("The model profile does not belong to this agent")
+    if profile.status != ProfileStatus.ACTIVE:
+        raise ModelProfileError("Only an active model profile can be the default")
+    if profile.is_default:
+        return profile
+    _retire_previous_default(
+        session,
+        agent_id=agent.id,
+        except_id=profile.id,
+        occurred_at=occurred,
+        actor_type=actor_type_value,
+        actor_id=actor_id_value,
+        causation_id=causation_id,
+        replaced_by=profile.id,
+    )
+    event = _event(
+        event_type="agent.model_profile.status_changed",
+        occurred_at=occurred,
+        actor_type=actor_type_value,
+        actor_id=actor_id_value,
+        subject_id=profile.id,
+        causation_id=causation_id,
+        payload={
+            "profile_key": profile.profile_key,
+            "version": profile.version,
+            "from_status": profile.status.value,
+            "to_status": profile.status.value,
+            "is_default": True,
+        },
+    )
+    _validate_event(session, event)
+    profile.is_default = True
+    record_event(session, event)
+    return profile
+
+
 def get_model_profile(session: Session, profile_id: uuid.UUID) -> AgentModelProfile | None:
     statement = (
         select(AgentModelProfile)

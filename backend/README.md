@@ -90,7 +90,7 @@ Approving a plan requires a non-empty approved plan. Starting requires that appr
 
 `register_agent`, `update_agent`, `change_agent_status`, `create_role_version`, `deprecate_role_version`, `assign_role`, and `revoke_assignment` validate the operation, append one event through `record_event`, and do not commit. The events are `agent.agent.registered`, `agent.agent.updated`, `agent.agent.status_changed`, `agent.role.created`, `agent.role.status_changed`, `agent.role.assignment_created`, and `agent.role.assignment_revoked`. Deprecation of a role version records `agent.role.status_changed`. The definition itself is not edited. When `actor_type` is `agent`, `actor_id` must be the UUID of an active registered agent, stored as a string. Other actor types keep the existing optional string. The ledger schema is unchanged.
 
-Migration `0008_agent_registry` seeds coordinator, explorer, analyst, critic, and synthesizer at version 1. The insert uses `ON CONFLICT DO NOTHING`. It does not seed agents, assignments, or events. There is no public write route.
+Migration `0008_agent_registry` seeds coordinator, explorer, analyst, critic, and synthesizer at version 1. The insert uses `ON CONFLICT DO NOTHING`. It does not seed agents, assignments, or events. Migration `0011_agent_origin` adds `agents.origin`. Demonstration agents are `system`. Agents created through the management API are `laboratory`. Role writes remain closed. Agent management writes require `ANIMA_OPERATOR_TOKEN`. The Observatory proxy adds that token only for the exact agent write routes and only when the request origin matches `ANIMA_PUBLIC_ORIGIN`. The token is not researcher authentication.
 
 ## Model profiles and providers
 
@@ -176,7 +176,11 @@ MockProvider returns the version 1 fixture only when the step input names this s
 | GET | `/api/v1/runs/{run_id}/provenance` | Read the provenance of one research run |
 | GET | `/api/v1/runs/{run_id}/stream` | Stream public-safe events for one research run |
 | GET | `/api/v1/agents` | List research agents |
+| POST | `/api/v1/agents` | Create a laboratory agent |
 | GET | `/api/v1/agents/{agent_id}` | Read one research agent |
+| PATCH | `/api/v1/agents/{agent_id}` | Update a laboratory agent |
+| POST | `/api/v1/agents/{agent_id}/deactivate` | Deactivate a laboratory agent |
+| POST | `/api/v1/agents/{agent_id}/activate` | Activate a laboratory agent |
 | GET | `/api/v1/agents/{agent_id}/roles` | Read one agent with role assignments |
 | GET | `/api/v1/roles` | List role definitions |
 | GET | `/api/v1/roles/{role_id}` | Read one role version |

@@ -135,8 +135,10 @@ The Observatory reads those APIs. The research runtime, the first PROJECT SENTIE
 | FND-014 | Multi-agent research demonstration | Done |
 | FND-015 | Research provenance | Done |
 | FND-016 | Observatory live updates | Done |
-| FND-017 | Reports and reproducibility | Planned |
-| FND-018 | End-to-end verification | Planned |
+| FND-017 | User-managed agent registry | In progress |
+| FND-018 | Provider connections and model profiles | Planned |
+| FND-019 | Real agent runtime | Planned |
+| FND-020 | First real research | Planned |
 
 MockProvider follows the agent registry. The laboratory first records who can take part, then which technical system a participant uses.
 
@@ -189,13 +191,21 @@ Done. A read-only report traces one run from the question and the recorded posit
 
 Done. `GET /api/v1/runs/{run_id}/stream` notifies the Observatory from the persisted event ledger. The stream is not the ledger. Events are replayed in recorded order, a reconnect continues from the last event id of the same run, and the payload is a public-safe projection. The demonstration page shows recorded status, steps, and events. Connection state is separate from research state. A late REST refresh does not overwrite a newer stream event or a newer REST result.
 
-### FND-017 — Reports and Reproducibility
+### FND-017 — User-Managed Agent Management
 
-Versioned reports that cite claims, evidence, uncertainties, limitations, and the provenance of a conclusion. Report status is not a truth score. Human review stays explicit. Publication credit is not assigned by this stage unless a separate authorship decision says so.
+A researcher can create a laboratory agent, change its name, description, and role, and deactivate it. System demonstration agents stay protected. Agent, role, and model profile remain separate. There is no user account yet. Mutations require an operator token held by the server, not a fake `user_id`. Real providers and API keys are not part of this stage.
 
-### FND-018 — End-to-end verification
+### FND-018 — Provider Connections and Model Profiles
 
-A clean checkout can start PostgreSQL, the API, and the frontend; apply migrations; read the seeded programme, project, and question; and, using only persisted data and MockProvider, inspect a deterministic run, its events, and its report. No paid model API is required.
+A researcher will connect a provider, store the credential outside the agent row, choose a model, and create a profile that a laboratory agent can use.
+
+### FND-019 — Real Agent Runtime
+
+A later runtime will run laboratory agents with their assigned role, profile, and task.
+
+### FND-020 — First Real Research
+
+A later cycle will run several configured agents, keep competing positions, and record sources and critique.
 
 ## Delivery rules
 

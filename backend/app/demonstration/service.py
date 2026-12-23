@@ -342,6 +342,7 @@ def _ensure_agent(session: Session, participant, person: str, occurred_at: datet
                 display_name=participant.display_name,
                 agent_type="internal",
                 description=participant.description,
+                origin="system",
                 occurred_at=occurred_at,
                 actor_type=ActorType.HUMAN.value,
                 actor_id=person,

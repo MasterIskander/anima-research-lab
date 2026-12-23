@@ -28,6 +28,7 @@ from app.application.agents import (
     revoke_assignment,
     update_agent,
 )
+from app.core.config import settings
 from app.domain.agents import AgentRegistryError, AgentStatus, RoleStatus, default_role_id
 from app.domain.events import ActorType
 from app.infrastructure.models import Agent, AgentRole, AgentRoleAssignment, ResearchEvent
@@ -464,7 +465,10 @@ def test_append_only_events_and_string_actor_ids_remain(session: Session):
     assert session.get(ResearchEvent, event.id).actor_id == "registry-clerk"
 
 
-def test_read_api_pagination_and_no_public_writes(client, session: Session):
+def test_read_api_pagination_and_no_public_writes(
+    client, session: Session, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setattr(settings, "anima_operator_token", "test-operator-token")
     alpha = _register(session, slug="alpha-agent", display_name="Alpha")
     beta = _register(session, slug="beta-agent", display_name="Beta")
     session.commit()
@@ -496,8 +500,8 @@ def test_read_api_pagination_and_no_public_writes(client, session: Session):
     assert role_agents.status_code == 200
     assert role_agents.json()["role_key"] == "critic"
     assert missing_agent_roles.status_code == 404
-    assert client.post("/api/v1/agents", json={}).status_code == 405
-    assert client.patch(f"/api/v1/agents/{alpha.id}", json={}).status_code == 405
+    assert client.post("/api/v1/agents", json={}).status_code == 401
+    assert client.patch(f"/api/v1/agents/{alpha.id}", json={}).status_code == 401
     assert client.delete(f"/api/v1/roles/{beta.id}").status_code == 405
     assert client.get("/api/v1/programmes").status_code == 200
     assert client.get("/api/v1/events/count").status_code == 200

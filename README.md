@@ -46,6 +46,12 @@ An event records what happened, when it was claimed to happen, when PostgreSQL s
 
 `GET /api/v1/runs/{run_id}/stream` announces ledger rows for one run. The stream is not the ledger. A reconnect continues from the last event id. The Observatory shows recorded events and does not invent agent activity.
 
+## Research agents
+
+An agent is a laboratory participant. A role is the research function that participant performs. A model profile is the technical configuration that participant may later use. Those are three records. Creating an agent does not attach a vendor key.
+
+The Observatory page `/agents` can create a laboratory agent, change its name, description, and role, and deactivate it. The PROJECT SENTIENCE demonstration agents are system agents and cannot be changed from that page. There is no user account yet. Writes require `ANIMA_OPERATOR_TOKEN` on the server. The browser does not receive that token. The proxy adds it only for the exact agent write routes after checking `Origin` and `Host` against `ANIMA_PUBLIC_ORIGIN`. Docker publishes the interface on `127.0.0.1` by default. Anyone who can open that local interface can manage laboratory agents. This scheme is for the local laboratory. A public deployment without researcher authentication is not allowed. Real model providers are not connected in this stage.
+
 ## Research runs
 
 A research run is one attempt to investigate a question. The status is a workflow position: `created`, `plan_proposed`, `plan_approved`, `running`, `critique`, `synthesis`, `review_required`, and `completed`. A non-terminal run may instead become `failed` or `cancelled`. A running run may become `budget_exhausted`. Those four states are terminal.

@@ -19,7 +19,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.domain.agents import AgentStatus, AgentType, RoleStatus
+from app.domain.agents import AgentOrigin, AgentStatus, AgentType, RoleStatus
 from app.domain.model_profiles import ProfileStatus
 from app.domain.events import ActorType
 from app.domain.runs import RunStatus
@@ -581,6 +581,12 @@ class Agent(Base):
     agent_type: Mapped[AgentType] = mapped_column(
         Enum(AgentType, name="agent_type", native_enum=True, values_callable=_enum_values),
         nullable=False,
+    )
+    origin: Mapped[AgentOrigin] = mapped_column(
+        Enum(AgentOrigin, name="agent_origin", native_enum=True, values_callable=_enum_values),
+        nullable=False,
+        default=AgentOrigin.LABORATORY,
+        server_default="laboratory",
     )
     status: Mapped[AgentStatus] = mapped_column(
         Enum(AgentStatus, name="agent_status", native_enum=True, values_callable=_enum_values),

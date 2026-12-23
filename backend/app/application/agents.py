@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.application.events import record_event
 from app.domain.agents import (
+    SYSTEM_AGENT_SLUGS,
+    AgentOrigin,
     AgentRegistryError,
     AgentStatus,
     AgentType,
@@ -32,6 +34,7 @@ class AgentDraft:
     occurred_at: object
     actor_type: object
     description: object = None
+    origin: object = AgentOrigin.LABORATORY
     actor_id: object = None
     causation_id: object = None
 
@@ -123,6 +126,11 @@ def ensure_default_roles(session: Session) -> None:
 
 def register_agent(session: Session, draft: AgentDraft) -> Agent:
     slug = _slug(draft.slug)
+    origin = _agent_origin(draft.origin)
+    if origin == AgentOrigin.LABORATORY and slug in SYSTEM_AGENT_SLUGS:
+        raise AgentRegistryError("This slug is reserved for a system agent")
+    if origin == AgentOrigin.SYSTEM and slug not in SYSTEM_AGENT_SLUGS:
+        raise AgentRegistryError("A system agent must use a reserved demonstration slug")
     if session.scalar(select(Agent.id).where(Agent.slug == slug)) is not None:
         raise AgentRegistryError("An agent with this slug already exists")
     agent_id = uuid.uuid4()
@@ -138,6 +146,7 @@ def register_agent(session: Session, draft: AgentDraft) -> Agent:
         payload={
             "slug": slug,
             "agent_type": _agent_type(draft.agent_type).value,
+            "origin": origin.value,
             "status": AgentStatus.DRAFT.value,
         },
     )
@@ -148,6 +157,7 @@ def register_agent(session: Session, draft: AgentDraft) -> Agent:
         display_name=_required_text(draft.display_name, "display_name", 200),
         description=_optional_text(draft.description, "description", 8000),
         agent_type=_agent_type(draft.agent_type),
+        origin=origin,
         status=AgentStatus.DRAFT,
     )
     session.add(agent)
@@ -365,7 +375,10 @@ def revoke_assignment(session: Session, draft: RevocationDraft) -> AgentRoleAssi
 def get_agent(session: Session, agent_id: uuid.UUID) -> Agent | None:
     statement = (
         select(Agent)
-        .options(selectinload(Agent.assignments).joinedload(AgentRoleAssignment.role))
+        .options(
+            selectinload(Agent.assignments).joinedload(AgentRoleAssignment.role),
+            selectinload(Agent.model_profiles),
+        )
         .where(Agent.id == agent_id)
     )
     return session.scalars(statement).unique().one_or_none()
@@ -380,7 +393,8 @@ def list_agents(
     offset: int = 0,
 ) -> Sequence[Agent]:
     statement = select(Agent).options(
-        selectinload(Agent.assignments).joinedload(AgentRoleAssignment.role)
+        selectinload(Agent.assignments).joinedload(AgentRoleAssignment.role),
+        selectinload(Agent.model_profiles),
     )
     if agent_type is not None:
         statement = statement.where(Agent.agent_type == agent_type)
@@ -391,6 +405,212 @@ def list_agents(
     if limit is not None:
         statement = statement.limit(limit)
     return session.scalars(statement).unique().all()
+
+
+def create_managed_agent(
+    session: Session,
+    *,
+    display_name: object,
+    description: object,
+    role_id: object,
+    occurred_at: object,
+    actor_type: object,
+    actor_id: object = None,
+    slug: object = None,
+    model_profile_id: object = None,
+) -> Agent:
+    name = _required_text(display_name, "display_name", 200)
+    chosen_slug = _unique_slug(session, slug if slug is not None else slug_from_display_name(name))
+    agent = register_agent(
+        session,
+        AgentDraft(
+            slug=chosen_slug,
+            display_name=name,
+            agent_type=AgentType.INTERNAL,
+            description=description,
+            origin=AgentOrigin.LABORATORY,
+            occurred_at=occurred_at,
+            actor_type=actor_type,
+            actor_id=actor_id,
+        ),
+    )
+    assign_role(
+        session,
+        AssignmentDraft(
+            agent_id=agent.id,
+            role_id=role_id,
+            occurred_at=occurred_at,
+            actor_type=actor_type,
+            actor_id=actor_id,
+        ),
+    )
+    change_agent_status(
+        session,
+        AgentStatusChange(
+            agent_id=agent.id,
+            status=AgentStatus.ACTIVE,
+            occurred_at=occurred_at,
+            actor_type=actor_type,
+            actor_id=actor_id,
+        ),
+    )
+    if model_profile_id is not None:
+        from app.application.model_profiles import assign_default_profile
+        from app.domain.model_profiles import ModelProfileError
+
+        try:
+            assign_default_profile(
+                session,
+                agent_id=agent.id,
+                profile_id=model_profile_id,
+                occurred_at=occurred_at,
+                actor_type=actor_type,
+                actor_id=actor_id,
+            )
+        except ModelProfileError as exc:
+            raise AgentRegistryError(str(exc)) from exc
+    session.refresh(agent)
+    loaded = get_agent(session, agent.id)
+    if loaded is None:
+        raise AgentRegistryError("Agent not found")
+    return loaded
+
+
+def update_managed_agent(
+    session: Session,
+    *,
+    agent_id: object,
+    occurred_at: object,
+    actor_type: object,
+    actor_id: object = None,
+    display_name: object = None,
+    description: object = None,
+    role_id: object = None,
+    model_profile_id: object = None,
+    profile_specified: bool = False,
+) -> Agent:
+    agent = _lock_agent(session, _uuid(agent_id, "agent_id"))
+    assert_laboratory_agent(agent)
+    if display_name is not None or description is not None:
+        update_agent(
+            session,
+            AgentUpdate(
+                agent_id=agent.id,
+                display_name=display_name,
+                description=description,
+                occurred_at=occurred_at,
+                actor_type=actor_type,
+                actor_id=actor_id,
+            ),
+        )
+    if role_id is not None:
+        _replace_active_role(
+            session,
+            agent=agent,
+            role_id=role_id,
+            occurred_at=occurred_at,
+            actor_type=actor_type,
+            actor_id=actor_id,
+        )
+    if profile_specified:
+        from app.application.model_profiles import assign_default_profile
+        from app.domain.model_profiles import ModelProfileError
+
+        try:
+            assign_default_profile(
+                session,
+                agent_id=agent.id,
+                profile_id=model_profile_id,
+                occurred_at=occurred_at,
+                actor_type=actor_type,
+                actor_id=actor_id,
+            )
+        except ModelProfileError as exc:
+            raise AgentRegistryError(str(exc)) from exc
+    loaded = get_agent(session, agent.id)
+    if loaded is None:
+        raise AgentRegistryError("Agent not found")
+    return loaded
+
+
+def change_managed_agent_status(
+    session: Session,
+    *,
+    agent_id: object,
+    status: object,
+    occurred_at: object,
+    actor_type: object,
+    actor_id: object = None,
+) -> Agent:
+    agent = _lock_agent(session, _uuid(agent_id, "agent_id"))
+    assert_laboratory_agent(agent)
+    change_agent_status(
+        session,
+        AgentStatusChange(
+            agent_id=agent.id,
+            status=status,
+            occurred_at=occurred_at,
+            actor_type=actor_type,
+            actor_id=actor_id,
+        ),
+    )
+    loaded = get_agent(session, agent.id)
+    if loaded is None:
+        raise AgentRegistryError("Agent not found")
+    return loaded
+
+
+def _replace_active_role(
+    session: Session,
+    *,
+    agent: Agent,
+    role_id: object,
+    occurred_at: object,
+    actor_type: object,
+    actor_id: object,
+) -> None:
+    target_role_id = _uuid(role_id, "role_id")
+    active = list(
+        session.scalars(
+            select(AgentRoleAssignment).where(
+                AgentRoleAssignment.agent_id == agent.id,
+                AgentRoleAssignment.revoked_at.is_(None),
+            )
+        ).all()
+    )
+    if len(active) == 1 and active[0].role_id == target_role_id:
+        return
+    for assignment in active:
+        revoke_assignment(
+            session,
+            RevocationDraft(
+                assignment_id=assignment.id,
+                occurred_at=occurred_at,
+                actor_type=actor_type,
+                actor_id=actor_id,
+            ),
+        )
+    assign_role(
+        session,
+        AssignmentDraft(
+            agent_id=agent.id,
+            role_id=target_role_id,
+            occurred_at=occurred_at,
+            actor_type=actor_type,
+            actor_id=actor_id,
+        ),
+    )
+
+
+def _unique_slug(session: Session, value: object) -> str:
+    base = _slug(value)
+    candidate = base
+    suffix = 2
+    while session.scalar(select(Agent.id).where(Agent.slug == candidate)) is not None:
+        tail = f"-{suffix}"
+        candidate = f"{base[: 120 - len(tail)]}{tail}"
+        suffix += 1
+    return candidate
 
 
 def get_role(session: Session, role_id: uuid.UUID) -> AgentRole | None:
@@ -539,6 +759,29 @@ def _version(value: object) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value < 1:
         raise AgentRegistryError("version must be a positive integer")
     return value
+
+
+def assert_laboratory_agent(agent: Agent) -> None:
+    if agent.origin == AgentOrigin.SYSTEM:
+        raise AgentRegistryError("A system agent cannot be changed through laboratory management")
+
+
+def slug_from_display_name(display_name: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", display_name.lower()).strip("-")
+    if not slug:
+        raise AgentRegistryError("display_name must produce a usable slug")
+    return slug[:120].strip("-")
+
+
+def _agent_origin(value: object) -> AgentOrigin:
+    if isinstance(value, AgentOrigin):
+        return value
+    if isinstance(value, str):
+        try:
+            return AgentOrigin(value)
+        except ValueError:
+            pass
+    raise AgentRegistryError("agent origin is not recognized")
 
 
 def _agent_type(value: object) -> AgentType:

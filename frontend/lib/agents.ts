@@ -1,9 +1,11 @@
 export const agentTypes = ["internal", "external"] as const;
+export const agentOrigins = ["system", "laboratory"] as const;
 export const agentStatuses = ["draft", "active", "disabled", "archived"] as const;
 export const roleStatuses = ["draft", "active", "deprecated"] as const;
 export const actorTypes = ["human", "agent", "system", "external"] as const;
 
 export type AgentType = (typeof agentTypes)[number];
+export type AgentOrigin = (typeof agentOrigins)[number];
 export type AgentStatus = (typeof agentStatuses)[number];
 export type RoleStatus = (typeof roleStatuses)[number];
 export type ActorType = (typeof actorTypes)[number];
@@ -42,16 +44,27 @@ export type AgentAssignment = {
   agent: AgentSummary;
 };
 
+export type AgentProfileSummary = {
+  id: string;
+  display_name: string;
+  provider_key: string;
+  model_key: string;
+  version: number;
+  is_default: boolean;
+};
+
 export type ResearchAgent = {
   id: string;
   slug: string;
   display_name: string;
   description: string | null;
   agent_type: AgentType;
+  origin: AgentOrigin;
   status: AgentStatus;
   created_at: string;
   updated_at: string;
   assignments: RoleAssignment[];
+  default_model_profile: AgentProfileSummary | null;
 };
 
 export type ResearchRole = {
@@ -208,18 +221,22 @@ export function parseAgent(item: unknown): ResearchAgent | null {
   const displayName = readText(item.display_name);
   const description = readOptionalText(item.description);
   const agentType = readEnum(item.agent_type, agentTypes);
+  const origin = readEnum(item.origin, agentOrigins);
   const status = readEnum(item.status, agentStatuses);
   const createdAt = readTimestamp(item.created_at);
   const updatedAt = readTimestamp(item.updated_at);
+  const defaultProfile = readProfileSummary(item.default_model_profile);
   if (
     !id ||
     !slug ||
     !displayName ||
     description === undefined ||
     !agentType ||
+    !origin ||
     !status ||
     !createdAt ||
-    !updatedAt
+    !updatedAt ||
+    defaultProfile === undefined
   ) {
     return null;
   }
@@ -237,10 +254,37 @@ export function parseAgent(item: unknown): ResearchAgent | null {
     display_name: displayName,
     description,
     agent_type: agentType,
+    origin,
     status,
     created_at: createdAt,
     updated_at: updatedAt,
     assignments,
+    default_model_profile: defaultProfile,
+  };
+}
+
+function readProfileSummary(value: unknown): AgentProfileSummary | null | undefined {
+  if (value === null) {
+    return null;
+  }
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  const id = readUuid(value.id);
+  const displayName = readText(value.display_name);
+  const providerKey = readText(value.provider_key);
+  const modelKey = readText(value.model_key);
+  const version = Number.isInteger(value.version) && Number(value.version) > 0 ? Number(value.version) : null;
+  if (!id || !displayName || !providerKey || !modelKey || !version || typeof value.is_default !== "boolean") {
+    return undefined;
+  }
+  return {
+    id,
+    display_name: displayName,
+    provider_key: providerKey,
+    model_key: modelKey,
+    version,
+    is_default: value.is_default,
   };
 }
 
@@ -337,6 +381,15 @@ export function agentStatusLabel(status: AgentStatus): string {
   if (status === "active") return "Active";
   if (status === "disabled") return "Disabled";
   return "Archived";
+}
+
+export function agentOriginLabel(origin: AgentOrigin): string {
+  return origin === "system" ? "System agent" : "Laboratory agent";
+}
+
+export function activeRoleTitle(agent: ResearchAgent): string | null {
+  const active = activeAssignments(agent.assignments);
+  return active[0]?.role.title ?? null;
 }
 
 export function roleStatusLabel(status: RoleStatus): string {
